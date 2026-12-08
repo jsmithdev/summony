@@ -1,0 +1,19 @@
+{
+  "version": 3,
+  "name": "summony",
+  "description": "",
+  "agent": "agents",
+  "date": "2026-12-07",
+  "files": [
+    "AGENTS.md",
+    ".aboot/REQUIREMENTS.md",
+    ".aboot/BACKLOG.md",
+    ".aboot/BOARD.md",
+    ".aboot/DECISIONS.md",
+    ".aboot/PROJECT.md",
+    ".aboot/SESSIONS.md",
+    "README.md",
+    "justfile",
+    ".editorconfig"
+  ]
+}
