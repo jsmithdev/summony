@@ -21,6 +21,9 @@ const WINDOW_WIDTH: i32 = 680;
 pub(super) const WINDOW_HEIGHT: i32 = 480;
 const SIDEBAR_WIDTH: i32 = 260;
 
+/// View-transition duration (ms) for the main-area GtkStack slide.
+pub(super) const VIEW_TRANSITION_MS: u32 = 250;
+
 /// Window width for the sidebar state (D7): the dock adds a fixed column
 /// only while the sidebar is open.
 pub(super) fn window_width(open: bool) -> i32 {
@@ -72,20 +75,14 @@ pub(super) struct Layout {
     /// Dock side as seen by the menu button's key controller; kept in
     /// sync on hot-reload so the right arrow opens the right dock.
     pub(super) side_cell: Rc<Cell<SidebarSide>>,
-    /// Holds the search view (main child) and the Bluetooth view
-    /// (overlay child that slides over it).
-    pub(super) view_overlay: gtk4::Overlay,
-    /// Search view column (the overlay's main child).
-    pub(super) main_col: gtk4::Box,
-    /// Bluetooth view column (the overlay child); positioned off-screen
-    /// with `margin_start` while hidden.
+    /// Holds the search view and the Bluetooth view; GtkStack slides
+    /// between them (transform-based, no per-frame re-layout).
+    pub(super) view_stack: gtk4::Stack,
+    /// Bluetooth view column (stack child "bluetooth").
     pub(super) bt_col: gtk4::Box,
     /// The main view's Bluetooth widget (its own instance, refreshed
     /// through the controller's `main_widgets` host).
     pub(super) bt: Arc<dyn Widget>,
-    /// Monotonic id of the running view transition; a new transition
-    /// supersedes an old one (same pattern as the iris reveal).
-    pub(super) view_gen: Rc<Cell<u64>>,
 }
 
 pub(super) fn build(
@@ -146,23 +143,25 @@ pub(super) fn build(
     let (footer, mode_label) = build_footer();
     main_col.append(&footer);
 
-    // Bluetooth view (second view): an overlay child that slides over the
-    // search view. It is hidden (zero-width allocation via margin_start)
-    // until a Ctrl+arrow transition brings it in. Overlay children do not
-    // contribute to the window's minimum size, so the window width stays
-    // fixed regardless of the BT view's content.
+    // Bluetooth view (second view): a GtkStack child that slides over the
+    // search view. The stack keeps both children at full size and animates
+    // a transform, so the slide never re-lays-out or clips the content.
+    // (The stack requests the largest child's size; the window is fixed
+    // size, so that is a non-issue.)
     let bt = bluetooth_widget();
     let bt_content = bt.build(main_host, &top_bar_refs);
     let bt_col = build_bt_col(&bt_content);
-    bt_col.set_visible(false);
     bt.start(runtime.clone());
-    let view_overlay = gtk4::Overlay::builder().child(&main_col).build();
-    view_overlay.set_hexpand(true);
-    view_overlay.set_vexpand(true);
-    view_overlay.add_overlay(&bt_col);
+    let view_stack = gtk4::Stack::builder().build();
+    view_stack.set_transition_type(gtk4::StackTransitionType::SlideLeft);
+    view_stack.set_transition_duration(VIEW_TRANSITION_MS);
+    view_stack.add_named(&main_col, Some("apps"));
+    view_stack.add_named(&bt_col, Some("bluetooth"));
+    view_stack.set_hexpand(true);
+    view_stack.set_vexpand(true);
 
     middle.append(&left_revealer);
-    middle.append(&view_overlay);
+    middle.append(&view_stack);
     middle.append(&right_revealer);
     root.append(&middle);
     window.set_child(Some(&root));
@@ -311,11 +310,9 @@ pub(super) fn build(
         left_revealer,
         right_revealer,
         side_cell,
-        view_overlay,
-        main_col,
+        view_stack,
         bt_col,
         bt,
-        view_gen: Rc::new(Cell::new(0)),
     }
 }
 

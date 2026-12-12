@@ -20,11 +20,6 @@ use super::with_state;
 
 const DEBOUNCE: Duration = Duration::from_millis(75);
 
-/// View-transition duration in ms; kept short so the BT view's
-/// re-layout during the slide (its allocation width changes each frame)
-/// is imperceptible.
-const VIEW_TRANSITION_MS: u32 = 250;
-
 /// The main area's view: the apps search (first) or Bluetooth (second).
 #[derive(Clone, Copy, PartialEq)]
 enum View {
@@ -57,11 +52,8 @@ pub struct UiController {
     enabled_widgets: Vec<String>,
     has_widgets: bool,
     sidebar_open: bool,
-    /// The current main-area view (resting state, not in-flight).
+    /// The current main-area view (resting state).
     view: View,
-    /// Generation of the in-flight view transition (None = none); nav
-    /// keys are ignored while a transition runs.
-    view_transition: Option<u64>,
 }
 
 impl UiController {
@@ -107,7 +99,6 @@ impl UiController {
             has_widgets,
             sidebar_open: false,
             view: View::Apps,
-            view_transition: None,
         }
     }
 
@@ -130,7 +121,6 @@ impl UiController {
         self.search.last_query = None;
         self.sidebar_open = false;
         self.view = View::Apps;
-        self.view_transition = None;
         if let Some(layout) = self.layout.as_mut() {
             layout.search_entry.set_text("");
             layout.de_name.set_text(&crate::desktop::detect());
@@ -141,11 +131,8 @@ impl UiController {
             layout.right_revealer.set_reveal_child(false);
             layout.right_revealer.set_visible(false);
             // Reset to the search view for a fresh show (the window is
-            // hidden, so no animation); supersede any in-flight slide.
-            layout.view_gen.set(layout.view_gen.get() + 1);
-            layout.main_col.set_visible(true);
-            layout.bt_col.set_visible(false);
-            layout.bt_col.set_margin_start(0);
+            // hidden, so no animation).
+            layout.view_stack.set_visible_child_name("apps");
             layout
                 .window
                 .set_default_size(window_width(false), WINDOW_HEIGHT);
@@ -181,7 +168,6 @@ impl UiController {
         self.search.state.clear();
         self.search.last_query = None;
         self.view = View::Apps;
-        self.view_transition = None;
         Response::ok()
     }
 
@@ -376,12 +362,9 @@ impl UiController {
         }
     }
 
-    /// Ctrl+arrow view navigation: +1 → Bluetooth, -1 → search. Ignored
-    /// while a transition is in flight (no mid-slide reversal).
+    /// Ctrl+arrow view navigation: +1 → Bluetooth, -1 → search. A press
+    /// mid-slide simply reverses the stack's transition.
     pub(super) fn nav_view(&mut self, delta: i32) {
-        if self.view_transition.is_some() {
-            return;
-        }
         let Some(layout) = self.layout.as_ref() else {
             return;
         };
@@ -397,94 +380,24 @@ impl UiController {
         self.start_view_transition(target == View::Bluetooth);
     }
 
-    /// Slide the Bluetooth view in (margin_start W→0) or out (0→W) over
-    /// [`VIEW_TRANSITION_MS`], ease-out cubic (same tick structure as the
-    /// iris reveal). The search view stays put underneath and is covered
-    /// or revealed by the slide.
+    /// Switch the stack's visible child; GtkStack runs the slide on the
+    /// frame clock (a transform — no per-frame re-layout). The target
+    /// child is already visible during the transition, so focus moves
+    /// with it now.
     fn start_view_transition(&mut self, to_bluetooth: bool) {
         let Some(layout) = self.layout.as_ref() else {
             return;
         };
-        let view_gen_id = {
-            let g = layout.view_gen.get() + 1;
-            layout.view_gen.set(g);
-            g
-        };
-        self.view_transition = Some(view_gen_id);
-        if to_bluetooth {
-            // The search view stays visible underneath until the slide
-            // covers it; the BT view starts off-screen right.
-            layout.bt_col.set_visible(true);
-            layout
-                .bt_col
-                .set_margin_start(layout.view_overlay.width().max(1));
+        layout
+            .view_stack
+            .set_visible_child_name(if to_bluetooth { "bluetooth" } else { "apps" });
+        let target = if to_bluetooth {
+            first_focusable(&layout.bt_col.clone().upcast())
         } else {
-            // The search view is under the BT view; show it first so the
-            // slide reveals it.
-            layout.main_col.set_visible(true);
-            layout.bt_col.set_margin_start(0);
-        }
-        let overlay_weak = layout.view_overlay.downgrade();
-        let bt_weak = layout.bt_col.downgrade();
-        let main_weak = layout.main_col.downgrade();
-        let entry_weak = layout.search_entry.downgrade();
-        let gen_cell = layout.view_gen.clone();
-        let mut t0: Option<Instant> = None;
-        let mut width: Option<i32> = None;
-        // Tick every frame (like the iris reveal); the duration is the
-        // animation length, not the tick interval.
-        glib::timeout_add_local(Duration::from_millis(16), move || {
-            if gen_cell.get() != view_gen_id {
-                return glib::ControlFlow::Break; // superseded
-            }
-            let Some(bt) = bt_weak.upgrade() else {
-                return glib::ControlFlow::Break;
-            };
-            // Read the overlay width on the first tick: the allocation is
-            // fresh by then (it can lag a layout pass right after a
-            // geometry change).
-            let w = width.get_or_insert_with(|| {
-                overlay_weak
-                    .upgrade()
-                    .map(|o| o.width().max(1))
-                    .unwrap_or(window_width(false) - 32)
-            });
-            let t0 = t0.get_or_insert(Instant::now());
-            let p = (t0.elapsed().as_secs_f64() / (VIEW_TRANSITION_MS as f64 / 1000.0)).min(1.0);
-            // Ease-out cubic: fast start, gentle landing (matches the iris).
-            let eased = (1.0 - (1.0 - p).powi(3)) as f32;
-            let m = if to_bluetooth {
-                ((1.0 - eased) * *w as f32) as i32
-            } else {
-                (eased * *w as f32) as i32
-            };
-            bt.set_margin_start(m);
-            if p < 1.0 {
-                return glib::ControlFlow::Continue;
-            }
-            if to_bluetooth {
-                // A hidden entry must not be focusable or typeable.
-                if let Some(main) = main_weak.upgrade() {
-                    main.set_visible(false);
-                }
-                if let Some(f) = first_focusable(&bt.upcast()) {
-                    f.grab_focus();
-                }
-            } else {
-                bt.set_visible(false);
-                if let Some(entry) = entry_weak.upgrade() {
-                    entry.grab_focus();
-                }
-            }
-            let _ = with_state(|s| s.ui.transition_done(view_gen_id));
-            glib::ControlFlow::Break
-        });
-    }
-
-    /// A view transition finished naturally; clear the in-flight marker.
-    fn transition_done(&mut self, view_gen_id: u64) {
-        if self.view_transition == Some(view_gen_id) {
-            self.view_transition = None;
+            Some(layout.search_entry.clone().upcast())
+        };
+        if let Some(f) = target {
+            f.grab_focus();
         }
     }
 
@@ -493,20 +406,6 @@ impl UiController {
         let Some(layout) = self.layout.as_mut() else {
             return;
         };
-        // The window width is about to change; supersede any in-flight
-        // view transition and snap the BT view to its resting state so a
-        // slide never runs against a moving width.
-        layout.view_gen.set(layout.view_gen.get() + 1);
-        self.view_transition = None;
-        if self.view == View::Bluetooth {
-            layout.main_col.set_visible(false);
-            layout.bt_col.set_visible(true);
-            layout.bt_col.set_margin_start(0);
-        } else {
-            layout.main_col.set_visible(true);
-            layout.bt_col.set_visible(false);
-            layout.bt_col.set_margin_start(0);
-        }
         let open = self.sidebar_open && self.sidebar_side != SidebarSide::None && self.has_widgets;
         self.sidebar_open = open;
         let left = open && self.sidebar_side == SidebarSide::Left;
