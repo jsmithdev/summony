@@ -1,0 +1,140 @@
+/*
+ * summony default theme (D6) — embedded fallback.
+ *
+ * Catppuccin Mocha (catppuccin.com/palette).
+ *
+ * Override with ~/.config/summony/style.css (or set `style_path` in
+ * config.toml). The user file loads at a higher CSS priority, so any rule
+ * there wins over this one; edits hot-reload without a restart.
+ *
+ * Quick reskin: override the functional properties on .summony-window
+ * (--summony-*), or reference the full palette (--summony-cp-*).
+ */
+
+.summony-window {
+    /* Functional properties (override these to reskin). */
+    --summony-accent: #cba6f7; /* Mauve   — selection, focus, badges */
+    --summony-radius: 12px;
+    --summony-bg: #1e1e2e;     /* Base      — window background */
+    --summony-surface: #313244;/* Surface0  — entry + panels */
+    --summony-border: #45475a; /* Surface1  — borders */
+    --summony-text: #cdd6f4;   /* Text      — light lavender */
+
+    /* Full Catppuccin Mocha palette. */
+    --summony-cp-rosewater: #f5e0dc;
+    --summony-cp-flame: #f2cdcd;
+    --summony-cp-pink: #f5c2e7;
+    --summony-cp-mauve: #cba6f7;
+    --summony-cp-red: #f38ba8;
+    --summony-cp-maroon: #eba0ac;
+    --summony-cp-peach: #fab387;
+    --summony-cp-yellow: #f9e2af;
+    --summony-cp-green: #a6e3a1;
+    --summony-cp-teal: #94e2d5;
+    --summony-cp-sky: #89dceb;
+    --summony-cp-sapphire: #74c7ec;
+    --summony-cp-blue: #89b4fa;
+    --summony-cp-lavender: #b4befe;
+    --summony-cp-text: #cdd6f4;
+    --summony-cp-subtext1: #bac2de;
+    --summony-cp-subtext0: #a6adc8;
+    --summony-cp-overlay2: #9399b2;
+    --summony-cp-overlay1: #7f849c;
+    --summony-cp-overlay0: #6c7086;
+    --summony-cp-surface2: #585b70;
+    --summony-cp-surface1: #45475a;
+    --summony-cp-surface0: #313244;
+    --summony-cp-base: #1e1e2e;
+    --summony-cp-mantle: #181825;
+    --summony-cp-crust: #11111b;
+
+    /* Self-contained dark theme: text color and color-scheme are set here
+       so the window reads correctly no matter which GTK theme the desktop
+       uses. `color-scheme` is ignored by GTK < 4.10. */
+    color-scheme: dark;
+    color: var(--summony-text);
+    background-color: var(--summony-bg);
+    border: 1px solid var(--summony-border);
+    border-radius: var(--summony-radius);
+}
+
+/* Search entry: the launcher's focal point. */
+.summony-window .search-entry {
+    min-height: 40px;
+    padding-left: 12px;
+    padding-right: 12px;
+    border-radius: var(--summony-radius);
+    border-color: var(--summony-border);
+    background-color: var(--summony-surface);
+    color: var(--summony-text);
+    font-size: 1.05em;
+}
+
+.summony-window .search-entry:focus-within {
+    outline-color: var(--summony-accent);
+    border-color: var(--summony-accent);
+}
+
+/* Results list: transparent over the window surface; rows are rounded
+   with a hover tint and an accent selection. The list never takes focus
+   (the entry does), so without the explicit selection rule the theme's
+   unfocused gray would be what the user sees. */
+.summony-window .results {
+    background-color: transparent;
+}
+
+.summony-window .results > row {
+    border-radius: 8px;
+    padding: 4px 8px;
+    transition: background-color 120ms ease-out;
+}
+
+.summony-window .results > row.activatable:hover {
+    background-color: rgba(205, 214, 244, 0.06); /* Text @ 6% */
+}
+
+/* Pastel accent → dark (Crust) text for contrast. */
+.summony-window .results > row:selected {
+    background-color: var(--summony-accent);
+    color: var(--summony-cp-crust);
+}
+
+/* Widget panels (sidebar docks + main-view widgets): bordered, rounded
+   surfaces. */
+.summony-window .widget-panel {
+    border: 1px solid var(--summony-border);
+    border-radius: 10px;
+    background-color: var(--summony-surface);
+}
+
+/* Widget lists (bluetooth/wifi/media/notifications): rounded rows with a
+   hover tint. The flat row buttons stay transparent so the row's rounded
+   hover shows through instead of the theme's square button hover. */
+.summony-window .widget-content list > row {
+    border-radius: 8px;
+    padding: 2px;
+    transition: background-color 120ms ease-out;
+}
+
+.summony-window .widget-content list > row.activatable:hover {
+    background-color: rgba(205, 214, 244, 0.06); /* Text @ 6% */
+}
+
+.summony-window .widget-content list button.flat:not(.media-selected) {
+    background-color: transparent;
+}
+
+/* The selected media player row. */
+.summony-window .media-selected {
+    background-color: var(--summony-accent);
+    color: var(--summony-cp-crust);
+}
+
+/* Unread-notification badge on the top-bar bell. */
+.summony-window .bell-badge {
+    background-color: var(--summony-accent);
+    color: var(--summony-cp-crust);
+    border-radius: 999px;
+    padding: 1px 6px;
+    font-size: 0.85em;
+}
