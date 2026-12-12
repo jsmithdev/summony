@@ -20,7 +20,11 @@
 - Scaffolded: 2026-12-07
 
 ## Commands
-- No stack configured — add build/test/lint commands here.
+- Build: `just build`
+- Test: `just test`
+- Lint: `just lint`
+- Daemon: `just daemon`
+- Client: `just client`
 
 ## Definition of Done
 A task is done when all of the following hold:

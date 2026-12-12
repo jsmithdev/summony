@@ -1,5 +1,52 @@
 # summony
 
+An all-in-one launcher for linux
+
+## Setup
+
+### Start the daemon
+
+```sh
+summony --gapplication-service
+```
+
+The daemon keeps the launcher window warm and listens on
+`$XDG_RUNTIME_DIR/summony/summony.sock`.
+
+### Use the launcher
+
+```sh
+summony          # show the launcher (default)
+summony ping     # health check
+summony hide     # hide the window (stays warm)
+summony close    # destroy the window (daemon keeps running)
+summony shutdown # stop the daemon
+```
+
+### Hotkey (per desktop environment)
+
+`summony hotkey register` detects your desktop and registers the
+configured `hotkey` (default `Super+D`); `summony hotkey unregister`
+reverses what it can.
+
+- **Hyprland** — registered live via D-Bus (`bindexec`); to make it
+  persistent, add to `~/.config/hypr/hyprland.conf`:
+  `bind = Super+D, /path/to/summony`
+- **KDE Plasma** — registered via KGlobalAccel D-Bus; if that fails,
+  create System Settings → Keyboard → Custom Shortcuts → Command/URL
+  pointing at the `summony` binary.
+- **GNOME** — no D-Bus API; the command prints the exact `gsettings`
+  lines to create the custom keybinding.
+- **Other** (sway, etc.) — bind the hotkey to the `summony` binary in
+  your compositor config.
+
+### Configuration
+
+`summony config path` prints the config file location
+(`~/.config/summony/config.toml`). Edits hot-reload. Keys: `hotkey`,
+`sidebar`, `enabled_providers`, `enabled_widgets`, `style_path`,
+`file_index_dirs`, `file_index_max_depth`, `file_index_ignore`.
+
 ## LLM Workflow
 
 This project is set up so an LLM coding agent (or a human) can work on it with minimal setup.

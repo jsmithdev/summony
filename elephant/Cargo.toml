@@ -1,0 +1,20 @@
+[package]
+name = "elephant"
+description = "summony's async data engine — concurrent providers, no GTK"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+dirs = { workspace = true }
+meval = { workspace = true }
+notify = { workspace = true }
+nucleo = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"
