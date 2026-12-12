@@ -5,6 +5,7 @@ mod iris;
 mod layout;
 mod results;
 mod state;
+pub mod theme;
 mod widgets;
 
 pub use controller::UiController;

@@ -1,11 +1,14 @@
 use gtk4::gio::prelude::ApplicationExt;
 
 use super::UiController;
+use super::theme::Theme;
 
 /// GTK-owned daemon state, confined to the main loop thread.
 pub struct GtkState {
     pub app: gtk4::Application,
     pub ui: UiController,
+    /// CSS theme (D6): the user stylesheet's provider + reload entry point.
+    pub theme: Theme,
 }
 
 std::thread_local! {

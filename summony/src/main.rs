@@ -4,8 +4,9 @@
 //! Single binary, two modes:
 //! - `summony --gapplication-service` — the daemon: a persistent GApplication
 //!   service that keeps the GTK4 layer-shell window warm and serves IPC.
-//! - `summony [show|ping|hide|close|shutdown|config|hotkey]` — the
-//!   lightweight client; the default (no subcommand) is `show`.
+//! - `summony [show|ping|status|hide|close|shutdown|install-service|config|
+//!   hotkey]` — the lightweight client; the default (no subcommand) is
+//!   `show`.
 
 mod actions;
 mod cli;
@@ -19,6 +20,7 @@ mod hotkey;
 mod ipc;
 mod logging;
 mod search;
+mod service;
 mod sys;
 #[path = "ui/mod.rs"]
 mod ui;

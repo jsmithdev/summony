@@ -12,19 +12,22 @@
 - [x] D10. Media widget — MPRIS over D-Bus: player list (click to select), current track + artist + art, play/pause/next/prev; unresponsive players skipped; mock-MPRIS end-to-end test via `just test-media`
 - [x] D11a. Notifications spike (S) — confirmed real interfaces: dunst = `org.freedesktop.Notifications` + private `org.dunstproject.cmd0` (history-only list, `displayedLength`, `Ping` probe); mako = `fr.emersion.Mako` (`ListNotifications`/`ListHistory`/`DismissNotifications`); no daemon → hide bell + unavailable panel; findings → DECISIONS.md
 - [x] D11b. Bell + notification list (M) — unread badge on top-bar bell; panel (list, dismiss, clear all); source per D11a — mock-dunst e2e green (67 tests, clippy/fmt); live smoke env left running for the human check below
-- [ ] D12. Calendar widget — month grid; events from `.ics` in XDG calendar dirs; today highlighted; click a day → event list
-- [ ] D6. CSS theming — `~/.config/summony/style.css` (overridable via `style_path`); embedded default stylesheet fallback; CSS variables for accent/radius; transitions on show/hide; hot-reload
+- [x] D6. CSS theming — `~/.config/summony/style.css` (overridable via `style_path`); embedded default stylesheet fallback; CSS variables for accent/radius; transitions on show/hide; hot-reload
 
 ### M4 — Ship it
 
-- [ ] E1. Autostart & service management — `summony install-service` (systemd user unit + Hyprland `exec-once` line); `summony status` reports daemon health + version
+- [x] E1. Autostart & service management — `summony install-service` (systemd user unit + Hyprland `exec-once` line); `summony status` reports daemon health + version
 - [ ] E2. Performance budget — warm show < 50 ms; idle RSS < 100 MB; app index build < 1 s; `summony stats` reports them
 - [ ] E3. Docs — README: what/why, per-DE setup (hotkey, autostart), config reference, CSS guide with sample `style.css`, architecture diagram
-- [ ] E4. CI — GitHub Actions: build, test, clippy, fmt on ubuntu-latest; GUI smoke test deferred (headless GTK4 is flaky)
 
 ## NEXT
 
 - (nothing)
+
+## NOT DOING NOW
+
+- [ ] D12. Calendar widget — month grid; events from `.ics` in XDG calendar dirs; today highlighted; click a day → event list
+- [ ] E4. CI — GitHub Actions: build, test, clippy, fmt on ubuntu-latest; GUI smoke test deferred (headless GTK4 is flaky)
 
 ## DONE
 

@@ -159,11 +159,16 @@ impl Widget for BtWidget {
         content.append(&state);
 
         // Device list (rebuilt only when it actually changes).
+        // `vexpand` lets the list fill the middle of the main Bluetooth view;
+        // `max_content_height` only caps the *natural* request, so in the
+        // sidebar (which allocates natural height) the list stays compact at
+        // 160px while the main view grows it to fill and scrolls as needed.
         let list = gtk4::ListBox::new();
         list.add_css_class("bluetooth-list");
         let scroll = gtk4::ScrolledWindow::new();
         scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
         scroll.set_max_content_height(160);
+        scroll.set_vexpand(true);
         scroll.set_child(Some(&list));
         content.append(&scroll);
 

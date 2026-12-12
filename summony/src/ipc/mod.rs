@@ -119,8 +119,8 @@ async fn handle_connection(mut stream: UnixStream) {
 /// GTK objects are not `Send`, so the `invoke` closures below capture only
 /// plain data and reach the window through [`crate::ui::with_state`].
 async fn dispatch(cmd: Command, received: Instant) -> Response {
-    match cmd {
-        Command::Ping => Response::ok(),
+    let mut response = match cmd {
+        Command::Ping | Command::Status => Response::ok(),
         Command::Show | Command::Hide | Command::Close => {
             let (tx, rx) = tokio::sync::oneshot::channel();
             glib::MainContext::default().invoke(move || {
@@ -139,7 +139,11 @@ async fn dispatch(cmd: Command, received: Instant) -> Response {
             glib::MainContext::default().invoke(crate::ui::quit);
             Response::ok()
         }
-    }
+    };
+    // E1: the daemon reports its version on every response so the client
+    // can compare client vs daemon versions.
+    response.version = Some(env!("CARGO_PKG_VERSION").to_string());
+    response
 }
 
 async fn write_response(stream: &mut UnixStream, response: &Response) {

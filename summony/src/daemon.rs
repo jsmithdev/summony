@@ -13,6 +13,7 @@
 //! The GTK main loop runs on the main thread; IPC, config watching, and
 //! signal handling run on a background tokio runtime.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use gtk4::gio::{self, prelude::*};
@@ -156,6 +157,12 @@ fn start(app: &gtk4::Application) {
     let clipboard_cache = Arc::new(crate::engine::ClipboardCache::new());
     crate::engine::start_clipboard_updates(clipboard_cache.clone());
 
+    // CSS theming (D6): embedded default + user stylesheet, installed on
+    // the display. The user file hot-reloads via its own watcher; the
+    // config reload callback (below) tells it when `style_path` moves.
+    let (style_tx, style_rx) = tokio::sync::mpsc::unbounded_channel::<PathBuf>();
+    let theme = crate::ui::theme::Theme::new(store.get().style_path.clone());
+
     // Warm window (B4) + query flow (D4/D5). GTK state is installed for
     // the IPC dispatch: gtk4 objects are !Send, so background tasks reach
     // them via the main loop. The UI needs the engine handle and a tokio
@@ -168,6 +175,7 @@ fn start(app: &gtk4::Application) {
             runtime.handle().clone(),
             store.clone(),
         ),
+        theme,
     });
 
     // A service with a zero use count exits after GLib's 10-second grace
@@ -199,6 +207,7 @@ fn start(app: &gtk4::Application) {
         build_handle.install(bundle);
     });
 
+    let style_store = store.clone();
     runtime.spawn(async move {
         // Hot-reload (A2) also rebuilds the engine (M2).
         let on_reload: config::ReloadCallback = Some(Arc::new({
@@ -206,6 +215,7 @@ fn start(app: &gtk4::Application) {
             let cache = clipboard_cache.clone();
             move |config: &Config| {
                 let config = config.clone();
+                let style_path = config.style_path.clone();
                 let handle = handle.clone();
                 let cache = cache.clone();
                 tokio::spawn(async move {
@@ -221,9 +231,20 @@ fn start(app: &gtk4::Application) {
                 glib::MainContext::default().invoke(|| {
                     let _ = crate::ui::with_state(|s| s.ui.on_config_reloaded());
                 });
+                // D6: the theme follows `style_path` changes.
+                let reload_path = style_path.clone();
+                glib::MainContext::default().invoke(move || {
+                    let _ = crate::ui::with_state(|s| s.theme.reload(reload_path.as_deref()));
+                });
+                let _ = style_tx.send(crate::ui::theme::user_style_path(style_path.as_deref()));
             }
         }));
         config::watch_config(store, cancel_cfg, on_reload).await;
+    });
+
+    let cancel_style = cancel.clone();
+    runtime.spawn(async move {
+        crate::ui::theme::watch_style(style_store, cancel_style, style_rx).await;
     });
 
     runtime.spawn(async {

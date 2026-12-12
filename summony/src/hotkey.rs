@@ -121,7 +121,7 @@ pub fn unregister(config: &Config) -> Result<(), AppError> {
     }
 }
 
-fn desktop_env() -> String {
+pub(crate) fn desktop_env() -> String {
     std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "Unknown".to_string())
 }
 

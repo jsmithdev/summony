@@ -12,6 +12,7 @@ use crate::hotkey;
 use crate::ipc;
 use crate::ipc::client as ipc_client;
 use crate::ipc::protocol::Command;
+use crate::service;
 
 #[derive(Parser)]
 #[command(
@@ -30,6 +31,10 @@ enum CliCommand {
     Show,
     /// Check that the daemon is running
     Ping,
+    /// Report daemon health, version, and autostart state
+    Status,
+    /// Install autostart (systemd user unit, or Hyprland exec-once)
+    InstallService,
     /// Hide the launcher window (stays warm)
     Hide,
     /// Close the launcher window (the daemon keeps running)
@@ -94,6 +99,8 @@ fn exec(command: CliCommand) -> Result<(), AppError> {
             debug!(elapsed = ?t0.elapsed(), "ping round-trip");
             println!("pong (summony v{})", env!("CARGO_PKG_VERSION"));
         }
+        CliCommand::Status => service::status()?,
+        CliCommand::InstallService => service::install()?,
         CliCommand::Hide => {
             send(Command::Hide)?;
             println!("summony hidden");
