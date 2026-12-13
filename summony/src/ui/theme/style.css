@@ -153,6 +153,76 @@
     background-color: transparent;
 }
 
+.summony-window .bluetooth-content {
+    padding: 4px;
+}
+
+.summony-window .bluetooth-title {
+    font-size: 1.2em;
+    font-weight: bold;
+}
+
+.summony-window .bluetooth-scan {
+    min-height: 28px;
+    padding: 2px 10px;
+    border-radius: 6px;
+}
+
+.summony-window .bluetooth-power {
+    margin-top: 6px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background-color: var(--summony-surface);
+}
+
+.summony-window .bluetooth-icon {
+    margin-right: 4px;
+    color: var(--summony-text);
+    opacity: 0.72;
+    -gtk-icon-size: 20px;
+}
+
+.summony-window .bluetooth-connected {
+    color: var(--summony-accent);
+    opacity: 1;
+}
+
+.summony-window .bluetooth-list {
+    background-color: transparent;
+}
+
+.summony-window .bluetooth-section {
+    padding: 8px 6px 3px;
+    color: var(--summony-cp-subtext0);
+    font-size: 0.9em;
+    font-weight: bold;
+}
+
+.summony-window .bluetooth-row {
+    padding: 5px 8px;
+}
+
+.summony-window .bluetooth-device {
+    padding: 2px 4px;
+}
+
+.summony-window .bluetooth-control {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 4px;
+    color: var(--summony-text);
+    opacity: 0.72;
+}
+
+.summony-window .bluetooth-pinned {
+    color: var(--summony-accent);
+    opacity: 1;
+}
+
+.summony-window .bluetooth-menu-item {
+    padding: 6px 10px;
+}
+
 /* The selected media player row. */
 .summony-window .media-selected {
     background-color: var(--summony-accent);
@@ -166,4 +236,43 @@
     border-radius: 999px;
     padding: 1px 6px;
     font-size: 0.85em;
+}
+
+/* Full media main view. */
+.summony-window .media-main {
+    min-height: 360px;
+}
+.summony-window .media-main-title {
+    font-size: 1.1em;
+    font-weight: bold;
+}
+.summony-window .media-main-art {
+    border-radius: 9999px;
+    background-color: var(--summony-surface);
+}
+.summony-window .media-main-source {
+    color: var(--summony-accent);
+    font-weight: bold;
+}
+.summony-window .media-main-track {
+    font-size: 1.45em;
+    font-weight: bold;
+}
+.summony-window .media-main-artist {
+    color: var(--summony-cp-subtext1);
+}
+.summony-window .media-main-control {
+    min-width: 52px;
+    min-height: 52px;
+    border-radius: 9999px;
+    background-color: rgba(205, 214, 244, 0.10);
+}
+.summony-window .media-main-play {
+    min-width: 72px;
+    min-height: 72px;
+    background-color: var(--summony-accent);
+    color: var(--summony-cp-crust);
+}
+.summony-window .media-main-list {
+    background-color: transparent;
 }

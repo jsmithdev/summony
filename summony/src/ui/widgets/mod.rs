@@ -108,7 +108,12 @@ pub fn registry() -> Vec<(&'static str, WidgetFactory)> {
 /// instance, independent of the sidebar's widget set (two instances may
 /// poll BlueZ concurrently; the poll is read-only until the user acts).
 pub fn bluetooth_widget() -> Arc<dyn Widget> {
-    Arc::new(bluetooth::BtWidget::new())
+    Arc::new(bluetooth::BtWidget::main_view())
+}
+
+/// Create the media main view, backed by the same MPRIS implementation.
+pub fn media_widget() -> Arc<dyn Widget> {
+    Arc::new(media::MediaWidget::main_view())
 }
 
 /// Resolve the configured widget ids against the registry: unknown ids

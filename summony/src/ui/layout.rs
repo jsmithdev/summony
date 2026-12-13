@@ -14,7 +14,7 @@ use tracing::{info, warn};
 use super::iris::IrisWindow;
 use super::later;
 use super::results::{ResultRow, build_factory};
-use super::widgets::{Sidebar, TopBar, Widget, WidgetHost, bluetooth_widget, resolve_widgets};
+use super::widgets::{Sidebar, TopBar, Widget, WidgetHost, bluetooth_widget, media_widget, resolve_widgets};
 use crate::config::{Config, Sidebar as SidebarSide};
 
 const WINDOW_WIDTH: i32 = 680;
@@ -88,6 +88,10 @@ pub(super) struct Layout {
     /// The main view's Bluetooth widget (its own instance, refreshed
     /// through the controller's `main_widgets` host).
     pub(super) bt: Arc<dyn Widget>,
+    /// Media view column (stack child "media").
+    pub(super) media_col: gtk4::Box,
+    /// The main view's media widget, independent from the sidebar instance.
+    pub(super) media: Arc<dyn Widget>,
 }
 
 pub(super) fn build(
@@ -154,11 +158,16 @@ pub(super) fn build(
     let bt_content = bt.build(main_host, &top_bar_refs);
     let bt_col = build_bt_col(&bt_content);
     bt.start(runtime.clone());
+    let media = media_widget();
+    let media_content = media.build(main_host, &top_bar_refs);
+    let media_col = build_media_col(&media_content);
+    media.start(runtime.clone());
     let view_stack = gtk4::Stack::builder().build();
     view_stack.set_transition_type(gtk4::StackTransitionType::SlideLeft);
     view_stack.set_transition_duration(VIEW_TRANSITION_MS);
     view_stack.add_named(&main_col, Some("apps"));
     view_stack.add_named(&bt_col, Some("bluetooth"));
+    view_stack.add_named(&media_col, Some("media"));
     view_stack.set_hexpand(true);
     view_stack.set_vexpand(true);
 
@@ -346,6 +355,8 @@ pub(super) fn build(
         view_stack,
         bt_col,
         bt,
+        media_col,
+        media,
     }
 }
 
@@ -502,8 +513,7 @@ fn build_results() -> (gtk4::Box, gtk4::gio::ListStore, gtk4::SingleSelection) {
     (area, model, selection)
 }
 
-/// The Bluetooth view column: the widget content plus a footer mirroring
-/// the search view's (mode label + key hint).
+/// The Bluetooth view column.
 fn build_bt_col(content: &gtk4::Widget) -> gtk4::Box {
     let col = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Vertical)
@@ -530,6 +540,33 @@ fn build_bt_col(content: &gtk4::Widget) -> gtk4::Box {
     col
 }
 
+/// The Media view column.
+fn build_media_col(content: &gtk4::Widget) -> gtk4::Box {
+    let col = gtk4::Box::builder()
+        .orientation(gtk4::Orientation::Vertical)
+        .spacing(12)
+        .build();
+    col.set_hexpand(true);
+    col.set_vexpand(true);
+    content.set_vexpand(true);
+    col.append(content);
+    let footer = gtk4::CenterBox::builder().build();
+    footer.add_css_class("key-hints");
+    let mode = gtk4::Label::builder().label("Media").build();
+    mode.add_css_class("dim-label");
+    mode.set_xalign(0.0);
+    mode.update_property(&[Property::Label("Search mode")]);
+    let hints = gtk4::Label::builder()
+        .label("ctrl+← back · ctrl+→ bluetooth")
+        .build();
+    hints.add_css_class("dim-label");
+    hints.update_property(&[Property::Label("Keyboard shortcuts")]);
+    footer.set_start_widget(Some(&mode));
+    footer.set_center_widget(Some(&hints));
+    col.append(&footer);
+    col
+}
+
 fn build_footer() -> (gtk4::CenterBox, gtk4::Label) {
     let footer = gtk4::CenterBox::builder().build();
     footer.add_css_class("key-hints");
@@ -538,7 +575,7 @@ fn build_footer() -> (gtk4::CenterBox, gtk4::Label) {
     mode.set_xalign(0.0);
     mode.update_property(&[Property::Label("Search mode")]);
     let hints = gtk4::Label::builder()
-        .label("↑↓ navigate · ↵ select · ctrl+→ bluetooth · esc close")
+        .label("↑↓ navigate · ↵ select · ctrl+→ bluetooth/media · esc close")
         .build();
     hints.add_css_class("dim-label");
     hints.update_property(&[Property::Label("Keyboard shortcuts")]);

@@ -26,6 +26,7 @@ const DEBOUNCE: Duration = Duration::from_millis(75);
 enum View {
     Apps,
     Bluetooth,
+    Media,
 }
 
 struct SearchController {
@@ -212,6 +213,7 @@ impl UiController {
         if let Some(layout) = self.layout.take() {
             layout.clock_source.remove();
             layout.bt.stop();
+            layout.media.stop();
             layout.window.destroy();
             // The scrim is a separate window — destroy it too, or a close
             // while it is up would leave the darkening on the desktop.
@@ -430,28 +432,33 @@ impl UiController {
         }
         let target = match (self.view, delta > 0) {
             (View::Apps, true) => View::Bluetooth,
+            (View::Bluetooth, true) => View::Media,
             (View::Bluetooth, false) => View::Apps,
+            (View::Media, false) => View::Bluetooth,
             _ => return,
         };
         self.view = target;
-        self.start_view_transition(target == View::Bluetooth);
+        self.start_view_transition(match target {
+            View::Apps => "apps",
+            View::Bluetooth => "bluetooth",
+            View::Media => "media",
+        });
     }
 
     /// Switch the stack's visible child; GtkStack runs the slide on the
     /// frame clock (a transform — no per-frame re-layout). The target
     /// child is already visible during the transition, so focus moves
     /// with it now.
-    fn start_view_transition(&mut self, to_bluetooth: bool) {
+    fn start_view_transition(&mut self, name: &'static str) {
         let Some(layout) = self.layout.as_ref() else {
             return;
         };
-        layout
-            .view_stack
-            .set_visible_child_name(if to_bluetooth { "bluetooth" } else { "apps" });
-        let target = if to_bluetooth {
-            first_focusable(&layout.bt_col.clone().upcast())
-        } else {
-            Some(layout.search_entry.clone().upcast())
+        layout.view_stack.set_visible_child_name(name);
+        let target = match name {
+            "apps" => Some(layout.search_entry.clone().upcast()),
+            "bluetooth" => first_focusable(&layout.bt_col.clone().upcast()),
+            "media" => first_focusable(&layout.media_col.clone().upcast()),
+            _ => None,
         };
         if let Some(f) = target {
             f.grab_focus();
