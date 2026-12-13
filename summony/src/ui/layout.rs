@@ -8,7 +8,7 @@ use gtk4::accessible::Property;
 use gtk4::gdk;
 use gtk4::gio::prelude::*;
 use gtk4::prelude::*;
-use gtk4_layer_shell::{KeyboardMode, Layer, LayerShell};
+use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use tracing::{info, warn};
 
 use super::iris::IrisWindow;
@@ -59,6 +59,11 @@ pub(super) type ShowTiming = Arc<Mutex<Option<Instant>>>;
 
 pub(super) struct Layout {
     pub(super) window: IrisWindow,
+    /// Fullscreen scrim behind the card (Material's "scrim"): a separate
+    /// layer window (`top`, below the card's `overlay`) that darkens the
+    /// desktop. It shares the card's iris reveal — the same circle, same
+    /// center, same radius — and is hidden/shown with the card.
+    pub(super) scrim: IrisWindow,
     pub(super) de_name: gtk4::Label,
     pub(super) menu_button: gtk4::Button,
     pub(super) bell: gtk4::Button,
@@ -107,10 +112,7 @@ pub(super) fn build(
         .orientation(gtk4::Orientation::Vertical)
         .spacing(12)
         .build();
-    root.set_margin_start(16);
-    root.set_margin_end(16);
-    root.set_margin_top(12);
-    root.set_margin_bottom(12);
+    root.add_css_class("summony-card");
 
     let (top_bar, menu_button, de_name, bell, bell_badge, clock) = build_top_bar();
     root.append(&top_bar);
@@ -187,6 +189,36 @@ pub(super) fn build(
             "layer shell unavailable — window will not overlay (is a layer-shell compositor running?)"
         );
     }
+
+    // Scrim: a fullscreen layer window below the card that darkens the
+    // desktop. It reuses IrisWindow, so it opens/closes with the same
+    // circle reveal (same center, same radius — the card is
+    // screen-centered). KeyboardMode::None keeps it out of the focus
+    // chain; the card keeps the keyboard.
+    let scrim = IrisWindow::new();
+    scrim.add_css_class("summony-scrim");
+    // A window with no child draws nothing (GtkWindow only snapshots its
+    // child), so the scrim carries an empty box even though it is just a
+    // background.
+    let scrim_background = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    scrim_background.add_css_class("summony-scrim-background");
+    scrim.set_child(Some(&scrim_background));
+    scrim.init_layer_shell();
+    scrim.set_layer(Layer::Top);
+    scrim.set_anchor(Edge::Top, true);
+    scrim.set_anchor(Edge::Bottom, true);
+    scrim.set_anchor(Edge::Left, true);
+    scrim.set_anchor(Edge::Right, true);
+    scrim.set_keyboard_mode(KeyboardMode::None);
+    NativeExt::realize(&scrim);
+    // Clicking the scrim (i.e. outside the card) dismisses the launcher.
+    let scrim_click = gtk4::GestureClick::new();
+    scrim_click.connect_released(move |_gesture, _n_press, _x, _y| {
+        later(|s| {
+            let _ = s.ui.hide();
+        });
+    });
+    scrim.add_controller(scrim_click);
     let keys = gtk4::EventControllerKey::new();
     keys.connect_key_pressed(move |_ctrl, keyval, _code, _state| match keyval {
         gdk::Key::Escape => {
@@ -296,6 +328,7 @@ pub(super) fn build(
     });
     Layout {
         window,
+        scrim,
         de_name,
         menu_button,
         bell,

@@ -224,6 +224,10 @@ mod tests {
     fn default_style_is_embedded() {
         assert!(DEFAULT_STYLE.contains("--summony-accent"));
         assert!(DEFAULT_STYLE.contains(".summony-window"));
+        // The scrim (fullscreen window behind the card) is themed from
+        // the same embedded sheet.
+        assert!(DEFAULT_STYLE.contains(".summony-scrim"));
+        assert!(DEFAULT_STYLE.contains("--summony-scrim"));
     }
 
     #[test]

@@ -11,6 +11,7 @@ use crate::engine::EngineHandle;
 use crate::ipc::protocol::Response;
 use crate::search::ResultsState;
 
+use super::iris::REVEAL_MS;
 use super::layout::{
     Layout, ShowTiming, WINDOW_HEIGHT, build, first_focusable, hide_when_closed, window_width,
 };
@@ -54,6 +55,10 @@ pub struct UiController {
     sidebar_open: bool,
     /// The current main-area view (resting state).
     view: View,
+    /// Monotonic id of the pending close animation; each `show()` or
+    /// `hide()` supersedes the previous one, so a stale
+    /// [`finish_close`](Self::finish_close) never hides a fresh window.
+    close_id: u64,
 }
 
 impl UiController {
@@ -99,10 +104,13 @@ impl UiController {
             has_widgets,
             sidebar_open: false,
             view: View::Apps,
+            close_id: 0,
         }
     }
 
     pub fn show(&mut self, t0: Instant) -> Response {
+        // Supersede any pending close (hotkey pressed mid-close).
+        self.close_id += 1;
         if self.layout.is_none() {
             info!("window was closed — recreating (cold show)");
             let cfg = self.config.get();
@@ -136,11 +144,20 @@ impl UiController {
             layout
                 .window
                 .set_default_size(window_width(false), WINDOW_HEIGHT);
+            // Camera-iris reveal: the scrim and the card open with the
+            // same circle (same center, same radius — the screen's); the
+            // first frame is drawn fully closed, then the clips grow
+            // while the search entry settles.
+            let started = Instant::now();
+            layout.scrim.start_reveal(started);
+            layout.window.start_reveal(started);
+            layout.scrim.set_visible(true);
             layout.window.set_visible(true);
             layout.window.present();
-            // Camera-iris reveal: the first frame is drawn fully closed,
-            // then the clip grows while the search entry settles.
-            layout.window.start_reveal();
+            // The close animation keeps the window mapped, so a show that
+            // interrupts a close never re-fires `connect_map` — grab the
+            // entry here too (the map handler covers fresh shows).
+            layout.search_entry.grab_focus();
         }
         self.run_pending_query(true);
         Response::ok()
@@ -148,10 +165,47 @@ impl UiController {
 
     pub fn hide(&mut self) -> Response {
         self.cancel_debounce();
+        self.begin_close();
+        Response::ok()
+    }
+
+    /// Animate the card and scrim closed, then hide both windows.
+    ///
+    /// Each call supersedes the previous one (`close_id`), so a `show()`
+    /// or a second `hide()` mid-animation cancels the pending hide. The
+    /// windows stay mapped for the duration of the close — the iris
+    /// shrinks and the scrim's circle closes with it.
+    fn begin_close(&mut self) {
+        let Some(layout) = self.layout.as_ref() else {
+            return;
+        };
+        if !layout.window.is_visible() && !layout.scrim.is_visible() {
+            return; // already hidden
+        }
+        self.close_id += 1;
+        let id = self.close_id;
+        let started = Instant::now();
+        layout.window.start_close(started);
+        layout.scrim.start_close(started);
+        // The first animation tick lands ~16 ms in, so hide one frame
+        // after the full duration: the closed frame (radius 0, nothing
+        // drawn) must be up before the windows unmap.
+        glib::timeout_add_local(Duration::from_millis((REVEAL_MS + 32) as u64), move || {
+            let _ = with_state(|s| s.ui.finish_close(id));
+            glib::ControlFlow::Break
+        });
+    }
+
+    /// Hide the windows once the close animation has completed; stale ids
+    /// (superseded by a newer show/close) are ignored.
+    fn finish_close(&mut self, id: u64) {
+        if id != self.close_id {
+            return;
+        }
         if let Some(layout) = self.layout.as_ref() {
             layout.window.set_visible(false);
+            layout.scrim.set_visible(false);
         }
-        Response::ok()
     }
 
     pub fn close(&mut self) -> Response {
@@ -159,6 +213,9 @@ impl UiController {
             layout.clock_source.remove();
             layout.bt.stop();
             layout.window.destroy();
+            // The scrim is a separate window — destroy it too, or a close
+            // while it is up would leave the darkening on the desktop.
+            layout.scrim.destroy();
             info!("window closed (daemon keeps running)");
         }
         self.sidebar.stop();
@@ -296,9 +353,9 @@ impl UiController {
     fn reset_after_activation(&mut self) {
         self.cancel_debounce();
         if let Some(layout) = self.layout.as_mut() {
-            layout.window.set_visible(false);
             layout.search_entry.set_text("");
         }
+        self.begin_close();
         self.search.state.clear();
         self.search.last_query = None;
         self.sync_model();
