@@ -67,6 +67,8 @@ pub struct Config {
     pub file_index_ignore: Vec<String>,
     /// Search engines for the web provider (C6), by name.
     pub web_search_engines: Vec<String>,
+    /// Show the clock in 12 h (AM/PM) format; `false` → 24 h.
+    pub clock_12h: bool,
 }
 
 impl Default for Config {
@@ -81,6 +83,7 @@ impl Default for Config {
             file_index_max_depth: 10,
             file_index_ignore: DEFAULT_IGNORE.iter().map(|s| s.to_string()).collect(),
             web_search_engines: DEFAULT_WEB_ENGINES.iter().map(|s| s.to_string()).collect(),
+            clock_12h: true,
         }
     }
 }
@@ -130,6 +133,23 @@ impl Config {
             message: e.to_string(),
         })?;
         Ok(cfg)
+    }
+
+    /// Atomically write `config` to `path` (serialize → temp file → rename),
+    /// creating the parent directory if needed. The rename is what the
+    /// hot-reload watcher picks up.
+    pub fn save(path: &Path, config: &Config) -> Result<(), AppError> {
+        let data = toml::to_string(config).map_err(|e| AppError::Config {
+            path: path.to_path_buf(),
+            message: e.to_string(),
+        })?;
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let tmp = path.with_extension("tmp");
+        std::fs::write(&tmp, data)?;
+        std::fs::rename(&tmp, path)?;
+        Ok(())
     }
 }
 
@@ -281,6 +301,28 @@ mod tests {
             c.web_search_engines,
             vec!["DuckDuckGo".to_string(), "Google".to_string()]
         );
+        assert!(c.clock_12h, "the 12 h clock is the default");
+    }
+
+    #[test]
+    fn clock_format_is_configurable() {
+        let (_dir, path) = temp_config("clock_12h = false\n");
+        let cfg = Config::load(&path).unwrap();
+        assert!(!cfg.clock_12h);
+    }
+
+    #[test]
+    fn save_and_load_round_trip() {
+        let (dir, path) = temp_config("");
+        let c = Config {
+            hotkey: "Super+K".to_string(),
+            clock_12h: false,
+            ..Default::default()
+        };
+        Config::save(&path, &c).unwrap();
+        assert_eq!(Config::load(&path).unwrap(), c);
+        // The temp file is cleaned up by the rename.
+        assert!(!dir.path().join("config.tmp").exists());
     }
 
     #[test]

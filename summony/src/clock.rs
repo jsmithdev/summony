@@ -12,14 +12,15 @@ use glib::DateTime;
 /// Tick interval (D2).
 pub const TICK: Duration = Duration::from_secs(1);
 
-/// The clock format (D2): abbreviated weekday, abbreviated month, day,
-/// hour:minute (24 h).
-pub const FORMAT: &str = "%a, %b %d · %H:%M";
+/// Clock formats (D2): abbreviated weekday, abbreviated month, day,
+/// hour:minute — 24 h, or 12 h with the locale's AM/PM marker.
+pub const FORMAT_24H: &str = "%a, %b %d · %H:%M";
+pub const FORMAT_12H: &str = "%a, %b %d · %I:%M %p";
 
 /// Format the current local time (D2).
-pub fn format_now() -> String {
+pub fn format_now(twelve_hour: bool) -> String {
     match DateTime::now_local() {
-        Ok(dt) => format_at(&dt),
+        Ok(dt) => format_at(&dt, twelve_hour),
         Err(e) => {
             tracing::warn!("cannot read local time: {e}");
             String::new()
@@ -28,8 +29,8 @@ pub fn format_now() -> String {
 }
 
 /// Format a specific time (D2; split out so tests can pin a timestamp).
-pub fn format_at(dt: &DateTime) -> String {
-    match dt.format(FORMAT) {
+pub fn format_at(dt: &DateTime, twelve_hour: bool) -> String {
+    match dt.format(if twelve_hour { FORMAT_12H } else { FORMAT_24H }) {
         Ok(s) => s.to_string(),
         Err(e) => {
             tracing::warn!("clock format failed: {e}");
@@ -48,23 +49,35 @@ mod tests {
     }
 
     #[test]
-    fn formats_fixed_timestamp() {
+    fn formats_fixed_timestamp_24h() {
         // 2026-12-08 is a Tuesday (en_US / C locale).
-        assert_eq!(format_at(&at(2026, 12, 8, 14, 5)), "Tue, Dec 08 · 14:05");
+        assert_eq!(
+            format_at(&at(2026, 12, 8, 14, 5), false),
+            "Tue, Dec 08 · 14:05"
+        );
+    }
+
+    #[test]
+    fn formats_fixed_timestamp_12h() {
+        // 2026-12-08 is a Tuesday (en_US / C locale).
+        assert_eq!(
+            format_at(&at(2026, 12, 8, 14, 5), true),
+            "Tue, Dec 08 · 02:05 PM"
+        );
+        assert_eq!(
+            format_at(&at(2026, 12, 8, 9, 5), true),
+            "Tue, Dec 08 · 09:05 AM"
+        );
     }
 
     #[test]
     fn format_now_is_well_formed() {
-        let s = format_now();
-        let time = s.split('·').nth(1).expect("date · time").trim();
-        let mut parts = time.split(':');
-        let hour: u32 = parts.next().expect("hour").parse().expect("numeric hour");
-        let minute: u32 = parts
-            .next()
-            .expect("minute")
-            .parse()
-            .expect("numeric minute");
-        assert!(parts.next().is_none(), "expected HH:MM, got {time:?}");
-        assert!(hour < 24 && minute < 60, "got {hour:02}:{minute:02}");
+        // Locale-dependent parts (weekday, month, AM/PM) are not asserted;
+        // only the `date · time` shape.
+        for twelve in [false, true] {
+            let s = format_now(twelve);
+            assert!(!s.is_empty(), "empty clock for twelve_hour={twelve}");
+            assert!(s.contains('·'), "expected `date · time`, got {s:?}");
+        }
     }
 }

@@ -238,6 +238,45 @@
     font-size: 0.85em;
 }
 
+/* Settings bottom sheet: slides up from the bottom of the main area. */
+.summony-window .settings-sheet {
+    margin: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--summony-border);
+    border-radius: var(--summony-radius);
+    background-color: var(--summony-surface);
+}
+.summony-window .settings-title {
+    font-weight: bold;
+    font-size: 1.05em;
+}
+.summony-window .settings-close {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 2px;
+}
+.summony-window .settings-content {
+    margin-top: 4px;
+}
+.summony-window .settings-row-label {
+    color: var(--summony-cp-subtext1);
+    min-width: 64px;
+}
+
+/* Settings gear in the bottom-right corner. */
+.summony-window .bottom-bar {
+    min-height: 20px;
+}
+.summony-window .settings-gear {
+    min-width: 26px;
+    min-height: 26px;
+    padding: 2px;
+    opacity: 0.72;
+}
+.summony-window .settings-gear:hover {
+    opacity: 1;
+}
+
 /* Full media main view. */
 .summony-window .media-main {
     min-height: 360px;

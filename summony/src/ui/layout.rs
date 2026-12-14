@@ -74,6 +74,15 @@ pub(super) struct Layout {
     pub(super) model: gtk4::gio::ListStore,
     pub(super) selection: gtk4::SingleSelection,
     pub(super) clock_source: glib::SourceId,
+    /// The top-bar clock label (re-rendered on 1 s ticks and when the
+    /// 12 h/24 h format changes).
+    pub(super) clock_label: gtk4::Label,
+    /// Settings bottom sheet (slides up from the bottom of the main area).
+    pub(super) settings_revealer: gtk4::Revealer,
+    /// 12 h/24 h clock radios inside the settings sheet (GTK4 has no
+    /// RadioButton: these are check buttons with the `radio` style class).
+    pub(super) clock_12h_radio: gtk4::CheckButton,
+    pub(super) clock_24h_radio: gtk4::CheckButton,
     pub(super) mode_label: gtk4::Label,
     pub(super) left_dock: gtk4::Box,
     pub(super) right_dock: gtk4::Box,
@@ -120,7 +129,7 @@ pub(super) fn build(
         .build();
     root.add_css_class("summony-card");
 
-    let (top_bar, menu_button, de_name, bell, bell_badge, clock) = build_top_bar();
+    let (top_bar, menu_button, de_name, bell, bell_badge, clock) = build_top_bar(config.clock_12h);
     root.append(&top_bar);
     let top_bar_refs = TopBar {
         bell: bell.clone(),
@@ -176,7 +185,26 @@ pub(super) fn build(
     middle.append(&left_revealer);
     middle.append(&view_stack);
     middle.append(&right_revealer);
-    root.append(&middle);
+
+    // Settings bottom sheet: an overlay child pinned to the bottom of the
+    // main area, revealed by the gear in the bottom bar.
+    let (settings_revealer, clock_12h_radio, clock_24h_radio) = build_settings(config.clock_12h);
+    let middle_overlay = gtk4::Overlay::builder().child(&middle).build();
+    middle_overlay.set_vexpand(true);
+    middle_overlay.add_overlay(&settings_revealer);
+    root.append(&middle_overlay);
+
+    // Bottom bar: the settings gear in the bottom-right corner.
+    let bottom_bar = gtk4::CenterBox::builder().build();
+    bottom_bar.add_css_class("bottom-bar");
+    let settings_gear = gtk4::Button::builder().build();
+    settings_gear.add_css_class("settings-gear");
+    settings_gear.set_icon_name("emblem-system-symbolic");
+    settings_gear.update_property(&[Property::Label("Settings")]);
+    settings_gear.connect_clicked(move |_| later(|s| s.ui.toggle_settings()));
+    bottom_bar.set_end_widget(Some(&settings_gear));
+    root.append(&bottom_bar);
+
     window.set_child(Some(&root));
 
     // Sidebar (D7): panels for the enabled widgets on the configured side.
@@ -324,7 +352,10 @@ pub(super) fn build(
     let clock_weak = clock.downgrade();
     let clock_source = glib::timeout_add_local(crate::clock::TICK, move || {
         if let Some(label) = clock_weak.upgrade() {
-            label.set_text(&crate::clock::format_now());
+            // Read the live format (12 h/24 h) from the controller; the
+            // state is installed by the time the first tick fires.
+            let twelve = super::with_state(|s| s.ui.clock_12h()).unwrap_or(true);
+            label.set_text(&crate::clock::format_now(twelve));
         }
         glib::ControlFlow::Continue
     });
@@ -348,6 +379,10 @@ pub(super) fn build(
         model,
         selection,
         clock_source,
+        clock_label: clock.clone(),
+        settings_revealer,
+        clock_12h_radio,
+        clock_24h_radio,
         mode_label,
         left_dock,
         right_dock,
@@ -401,7 +436,9 @@ pub(super) fn hide_when_closed(revealer: &gtk4::Revealer) {
     });
 }
 
-fn build_top_bar() -> (
+fn build_top_bar(
+    clock_12h: bool,
+) -> (
     gtk4::CenterBox,
     gtk4::Button,
     gtk4::Label,
@@ -430,7 +467,7 @@ fn build_top_bar() -> (
     start.append(&menu);
     start.append(&de);
     let clock = gtk4::Label::builder()
-        .label(crate::clock::format_now())
+        .label(crate::clock::format_now(clock_12h))
         .build();
     clock.add_css_class("clock");
     clock.set_accessible_role(gtk4::AccessibleRole::Time);
@@ -567,6 +604,75 @@ fn build_media_col(content: &gtk4::Widget) -> gtk4::Box {
     footer.set_center_widget(Some(&hints));
     col.append(&footer);
     col
+}
+
+/// The settings bottom sheet: a title row with a close button, and the
+/// first setting — a radio pair for the 12 h/24 h clock format.
+fn build_settings(clock_12h: bool) -> (gtk4::Revealer, gtk4::CheckButton, gtk4::CheckButton) {
+    let sheet = gtk4::Box::builder()
+        .orientation(gtk4::Orientation::Vertical)
+        .spacing(8)
+        .build();
+    sheet.add_css_class("settings-sheet");
+    let header = gtk4::CenterBox::builder().build();
+    let title = gtk4::Label::builder().label("Settings").build();
+    title.add_css_class("settings-title");
+    let close = gtk4::Button::builder().build();
+    close.add_css_class("settings-close");
+    close.set_icon_name("window-close-symbolic");
+    close.update_property(&[Property::Label("Close settings")]);
+    close.connect_clicked(move |_| later(|s| s.ui.toggle_settings()));
+    header.set_start_widget(Some(&title));
+    header.set_end_widget(Some(&close));
+    sheet.append(&header);
+    let content = gtk4::Box::builder()
+        .orientation(gtk4::Orientation::Vertical)
+        .spacing(8)
+        .build();
+    content.add_css_class("settings-content");
+    let row = gtk4::Box::builder()
+        .orientation(gtk4::Orientation::Horizontal)
+        .spacing(8)
+        .build();
+    let row_label = gtk4::Label::builder().label("Clock").build();
+    row_label.add_css_class("settings-row-label");
+    row.append(&row_label);
+    // GTK4 has no GtkRadioButton: check buttons with the `radio` style
+    // class, grouped. Set the initial state before connecting `toggled`,
+    // so the initial activation does not re-save the config.
+    let clock_12h_radio = gtk4::CheckButton::builder().label("12-hour").build();
+    clock_12h_radio.add_css_class("radio");
+    let clock_24h_radio = gtk4::CheckButton::builder().label("24-hour").build();
+    clock_24h_radio.add_css_class("radio");
+    clock_24h_radio.set_group(Some(&clock_12h_radio));
+    if clock_12h {
+        clock_12h_radio.set_active(true);
+    } else {
+        clock_24h_radio.set_active(true);
+    }
+    clock_12h_radio.connect_toggled(move |r| {
+        if r.is_active() {
+            later(|s| s.ui.set_clock_format(true));
+        }
+    });
+    clock_24h_radio.connect_toggled(move |r| {
+        if r.is_active() {
+            later(|s| s.ui.set_clock_format(false));
+        }
+    });
+    row.append(&clock_12h_radio);
+    row.append(&clock_24h_radio);
+    content.append(&row);
+    sheet.append(&content);
+    let revealer = gtk4::Revealer::builder().child(&sheet).build();
+    revealer.add_css_class("settings-revealer");
+    revealer.set_transition_type(gtk4::RevealerTransitionType::SlideUp);
+    revealer.set_transition_duration(200);
+    revealer.set_reveal_child(false);
+    revealer.set_visible(false);
+    revealer.set_valign(gtk4::Align::End);
+    revealer.set_halign(gtk4::Align::Fill);
+    (revealer, clock_12h_radio, clock_24h_radio)
 }
 
 fn build_footer() -> (gtk4::CenterBox, gtk4::Label) {

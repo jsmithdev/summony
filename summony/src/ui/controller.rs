@@ -54,6 +54,9 @@ pub struct UiController {
     enabled_widgets: Vec<String>,
     has_widgets: bool,
     sidebar_open: bool,
+    /// 12 h (AM/PM) clock, mirrored from the config so the 1 s tick can
+    /// read it without cloning the whole config.
+    clock_12h: bool,
     /// The current main-area view (resting state).
     view: View,
     /// Monotonic id of the pending close animation; each `show()` or
@@ -104,9 +107,15 @@ impl UiController {
             enabled_widgets: cfg.enabled_widgets,
             has_widgets,
             sidebar_open: false,
+            clock_12h: cfg.clock_12h,
             view: View::Apps,
             close_id: 0,
         }
+    }
+
+    /// The clock format (12 h or 24 h), read by the layout's 1 s tick.
+    pub(super) fn clock_12h(&self) -> bool {
+        self.clock_12h
     }
 
     pub fn show(&mut self, t0: Instant) -> Response {
@@ -503,41 +512,105 @@ impl UiController {
         self.run_pending_query(true);
     }
 
-    /// Hot-reload hook (D7): rebuild the sidebar when its config changed.
+    /// Hot-reload hook (D7): rebuild the sidebar when its config changed;
+    /// also re-renders the clock when `clock_12h` changed.
     pub fn on_config_reloaded(&mut self) {
         let cfg = self.config.get();
-        if cfg.sidebar == self.sidebar_side && cfg.enabled_widgets == self.enabled_widgets {
+        let clock_changed = cfg.clock_12h != self.clock_12h;
+        let sidebar_changed =
+            cfg.sidebar != self.sidebar_side || cfg.enabled_widgets != self.enabled_widgets;
+        if !clock_changed && !sidebar_changed {
             return;
         }
-        self.sidebar_side = cfg.sidebar;
-        self.enabled_widgets = cfg.enabled_widgets.clone();
-        let enabled = resolve_widgets(&cfg.enabled_widgets);
-        self.has_widgets = !enabled.is_empty();
-        if let Some(layout) = self.layout.as_mut() {
-            layout.side_cell.set(cfg.sidebar);
-            layout
-                .menu_button
-                .set_visible(cfg.sidebar != SidebarSide::None && self.has_widgets);
-            let top_bar = TopBar {
-                bell: layout.bell.clone(),
-                bell_badge: layout.bell_badge.clone(),
-            };
-            self.sidebar.rebuild(
-                &layout.left_dock,
-                &layout.right_dock,
-                cfg.sidebar,
-                &enabled,
-                self.search.runtime.clone(),
-                &mut self.widgets,
-                &top_bar,
-            );
-            self.sync_sidebar();
+        if clock_changed {
+            self.clock_12h = cfg.clock_12h;
+            self.refresh_clock();
         }
-        info!(
-            side = ?cfg.sidebar,
-            widgets = ?cfg.enabled_widgets,
-            "sidebar reloaded"
-        );
+        if sidebar_changed {
+            self.sidebar_side = cfg.sidebar;
+            self.enabled_widgets = cfg.enabled_widgets.clone();
+            let enabled = resolve_widgets(&cfg.enabled_widgets);
+            self.has_widgets = !enabled.is_empty();
+            if let Some(layout) = self.layout.as_mut() {
+                layout.side_cell.set(cfg.sidebar);
+                layout
+                    .menu_button
+                    .set_visible(cfg.sidebar != SidebarSide::None && self.has_widgets);
+                let top_bar = TopBar {
+                    bell: layout.bell.clone(),
+                    bell_badge: layout.bell_badge.clone(),
+                };
+                self.sidebar.rebuild(
+                    &layout.left_dock,
+                    &layout.right_dock,
+                    cfg.sidebar,
+                    &enabled,
+                    self.search.runtime.clone(),
+                    &mut self.widgets,
+                    &top_bar,
+                );
+                self.sync_sidebar();
+            }
+            info!(
+                side = ?cfg.sidebar,
+                widgets = ?cfg.enabled_widgets,
+                "sidebar reloaded"
+            );
+        }
+    }
+
+    /// Re-render the top-bar clock label with the current format.
+    fn refresh_clock(&mut self) {
+        if let Some(layout) = self.layout.as_ref() {
+            layout
+                .clock_label
+                .set_text(&crate::clock::format_now(self.clock_12h));
+        }
+    }
+
+    /// Toggle the settings bottom sheet (gear button / close button).
+    pub(super) fn toggle_settings(&mut self) {
+        let Some(layout) = self.layout.as_mut() else {
+            return;
+        };
+        if layout.settings_revealer.is_child_revealed() {
+            layout.settings_revealer.set_reveal_child(false);
+            hide_when_closed(&layout.settings_revealer);
+        } else {
+            layout.settings_revealer.set_visible(true);
+            layout.settings_revealer.set_reveal_child(true);
+        }
+    }
+
+    /// Switch the clock format (12 h/24 h): persist it to the config file
+    /// and live store, then sync the radios and the clock label.
+    pub(super) fn set_clock_format(&mut self, twelve: bool) {
+        if twelve == self.clock_12h {
+            return;
+        }
+        self.clock_12h = twelve;
+        let mut cfg = self.config.get();
+        cfg.clock_12h = twelve;
+        if let Err(e) = crate::config::Config::save(self.config.path(), &cfg) {
+            warn!("failed to save clock format: {e}");
+        }
+        // The store matches the file, so the hot-reload watcher's reload
+        // sees no change and does not re-enter this path.
+        self.config.swap(cfg);
+        self.sync_clock_radios(twelve);
+        self.refresh_clock();
+    }
+
+    /// Activate the radio matching the current clock format. `set_active`
+    /// is a no-op (no signal) when the radio is already active.
+    fn sync_clock_radios(&mut self, twelve: bool) {
+        if let Some(layout) = self.layout.as_ref() {
+            if twelve {
+                layout.clock_12h_radio.set_active(true);
+            } else {
+                layout.clock_24h_radio.set_active(true);
+            }
+        }
     }
 
     /// Apply a pending widget refresh (D7); called from the main loop.
