@@ -14,7 +14,9 @@ use tracing::{info, warn};
 use super::iris::IrisWindow;
 use super::later;
 use super::results::{ResultRow, build_factory};
-use super::widgets::{Sidebar, TopBar, Widget, WidgetHost, bluetooth_widget, media_widget, resolve_widgets};
+use super::widgets::{
+    Sidebar, TopBar, Widget, WidgetHost, bluetooth_widget, media_widget, resolve_widgets,
+};
 use crate::config::{Config, Sidebar as SidebarSide};
 
 const WINDOW_WIDTH: i32 = 680;

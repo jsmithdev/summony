@@ -6,8 +6,8 @@
 //! thread only; the background task (daemon's tokio runtime) talks to
 //! BlueZ, publishes a `Snapshot`, and posts `post_refresh`.
 
-mod adapter;
 mod actions;
+mod adapter;
 mod rows;
 
 #[cfg(test)]
@@ -24,8 +24,8 @@ use tokio_util::sync::CancellationToken;
 use tracing::info;
 use zbus::wire::OwnedObjectPath;
 
-use adapter::DeviceInfo;
 use super::{TopBar, Widget, WidgetHost, post_refresh};
+use adapter::DeviceInfo;
 
 /// How often the widget re-reads BlueZ state.
 const POLL: Duration = Duration::from_secs(2);

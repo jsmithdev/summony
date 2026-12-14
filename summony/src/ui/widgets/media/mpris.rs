@@ -127,7 +127,9 @@ async fn read_player(conn: &zbus::Connection, bus_name: &str) -> Option<PlayerIn
 }
 
 /// Pull the display fields out of an MPRIS `Metadata` map (D10).
-pub(super) fn extract_metadata(meta: &HashMap<String, OwnedVariant>) -> (String, String, Option<String>) {
+pub(super) fn extract_metadata(
+    meta: &HashMap<String, OwnedVariant>,
+) -> (String, String, Option<String>) {
     let title = meta
         .get("xesam:title")
         .and_then(|v| v.downcast_ref::<String>().ok())
