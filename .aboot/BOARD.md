@@ -4,7 +4,7 @@
 
 - [x] left of top bar, accent color circle height is too much
 - [x] bluetooth view, near the top of the view the bluetooth radio button  height is too much and should be accent color when bluetooth is activated/enabled
-- [ ] E2. Performance budget — warm show < 50 ms; idle RSS < 100 MB; app index build < 1 s; `summony stats` reports them
+- [x] E2. Performance budget — warm show < 50 ms; idle RSS < 100 MB; app index build < 1 s; `summony stats` reports them
 - [ ] E3. Docs — README: what/why, per-DE setup (hotkey, autostart), config reference, CSS guide with sample `style.css`, architecture diagram
 
 

@@ -126,7 +126,10 @@ pub fn build(config: &Config, clipboard: Arc<ClipboardCache>) -> Option<EngineBu
     for id in &config.enabled_providers {
         match id.as_str() {
             "apps" => {
+                let started = std::time::Instant::now();
                 let provider = AppsProvider::new(usage.clone());
+                let app_count = provider.len();
+                crate::sys::record_app_index(started.elapsed(), app_count);
                 providers.push(provider.clone());
                 apps = Some(provider);
             }

@@ -33,6 +33,8 @@ enum CliCommand {
     Ping,
     /// Report daemon health, version, and autostart state
     Status,
+    /// Report performance budget measurements
+    Stats,
     /// Install autostart (systemd user unit, or Hyprland exec-once)
     InstallService,
     /// Hide the launcher window (stays warm)
@@ -100,6 +102,7 @@ fn exec(command: CliCommand) -> Result<(), AppError> {
             println!("pong (summony v{})", env!("CARGO_PKG_VERSION"));
         }
         CliCommand::Status => service::status()?,
+        CliCommand::Stats => stats()?,
         CliCommand::InstallService => service::install()?,
         CliCommand::Hide => {
             send(Command::Hide)?;
@@ -151,4 +154,49 @@ fn load_client_config() -> Config {
             Config::default()
         }
     }
+}
+
+fn stats() -> Result<(), AppError> {
+    let socket = ipc::socket_path();
+    let resp = ipc_client::send_command(&socket, Command::Stats)?;
+    if !resp.ok {
+        return Err(AppError::ipc(
+            resp.error
+                .unwrap_or_else(|| "daemon reported an error".to_string()),
+        ));
+    }
+
+    let Some(stats) = resp.performance else {
+        println!("performance: unavailable (older daemon or not initialized)");
+        return Ok(());
+    };
+
+    match stats.warm_show_ms {
+        Some(ms) => println!("warm show: {ms} ms [{}] (budget < 50 ms)", pass(ms < 50)),
+        None => println!("warm show: not measured yet (budget < 50 ms)"),
+    }
+    match stats.idle_rss_kb {
+        Some(kb) => println!(
+            "idle RSS: {} MB [{}] (budget < 100 MB)",
+            kb.div_ceil(1024),
+            pass(kb < 100 * 1024)
+        ),
+        None => println!("idle RSS: unavailable (budget < 100 MB)"),
+    }
+    match (stats.app_index_ms, stats.app_count) {
+        (Some(ms), Some(count)) => println!(
+            "app index: {ms} ms, {count} apps [{}] (budget < 1000 ms)",
+            pass(ms < 1000)
+        ),
+        (Some(ms), None) => println!(
+            "app index: {ms} ms [{}] (budget < 1000 ms)",
+            pass(ms < 1000)
+        ),
+        _ => println!("app index: not measured yet (budget < 1000 ms)"),
+    }
+    Ok(())
+}
+
+fn pass(ok: bool) -> &'static str {
+    if ok { "PASS" } else { "FAIL" }
 }

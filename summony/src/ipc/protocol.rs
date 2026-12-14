@@ -21,6 +21,8 @@ pub enum Command {
     Shutdown,
     /// Liveness + daemon version (E1).
     Status,
+    /// Performance budget measurements (E2).
+    Stats,
 }
 
 /// Daemon response to a command.
@@ -32,6 +34,21 @@ pub struct Response {
     /// The daemon's version (E1); `None` when answered by an older daemon.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
+    /// Performance measurements (E2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub performance: Option<PerformanceReport>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PerformanceReport {
+    #[serde(default)]
+    pub warm_show_ms: Option<u64>,
+    #[serde(default)]
+    pub idle_rss_kb: Option<u64>,
+    #[serde(default)]
+    pub app_index_ms: Option<u64>,
+    #[serde(default)]
+    pub app_count: Option<usize>,
 }
 
 impl Response {
@@ -40,6 +57,7 @@ impl Response {
             ok: true,
             error: None,
             version: None,
+            performance: None,
         }
     }
 
@@ -48,6 +66,7 @@ impl Response {
             ok: false,
             error: Some(msg.into()),
             version: None,
+            performance: None,
         }
     }
 }
@@ -93,6 +112,7 @@ pub fn parse_command(payload: &[u8]) -> Result<Command, ProtocolError> {
         "close" => Ok(Command::Close),
         "shutdown" => Ok(Command::Shutdown),
         "status" => Ok(Command::Status),
+        "stats" => Ok(Command::Stats),
         other => Err(ProtocolError::UnknownCommand(other.to_string())),
     }
 }
@@ -155,6 +175,7 @@ mod tests {
             Command::Close,
             Command::Shutdown,
             Command::Status,
+            Command::Stats,
         ] {
             let frame = encode(&cmd).unwrap();
             let len = u32::from_le_bytes(frame[..4].try_into().unwrap()) as usize;

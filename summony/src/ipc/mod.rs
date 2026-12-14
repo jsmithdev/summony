@@ -121,6 +121,17 @@ async fn handle_connection(mut stream: UnixStream) {
 async fn dispatch(cmd: Command, received: Instant) -> Response {
     let mut response = match cmd {
         Command::Ping | Command::Status => Response::ok(),
+        Command::Stats => {
+            let snapshot = crate::sys::snapshot();
+            let mut response = Response::ok();
+            response.performance = Some(protocol::PerformanceReport {
+                warm_show_ms: snapshot.warm_show.map(|d| d.as_millis() as u64),
+                idle_rss_kb: snapshot.idle_rss_kb,
+                app_index_ms: snapshot.app_index.map(|(d, _)| d.as_millis() as u64),
+                app_count: snapshot.app_index.map(|(_, count)| count),
+            });
+            response
+        }
         Command::Show | Command::Hide | Command::Close => {
             let (tx, rx) = tokio::sync::oneshot::channel();
             glib::MainContext::default().invoke(move || {

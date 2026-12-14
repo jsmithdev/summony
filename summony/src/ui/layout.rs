@@ -369,7 +369,9 @@ pub(super) fn build(
         entry.grab_focus();
         let mut timing = timing.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(t0) = timing.take() {
-            info!("window visible {:?} after show", t0.elapsed());
+            let elapsed = t0.elapsed();
+            crate::sys::record_warm_show(elapsed);
+            info!("window visible {:?} after show", elapsed);
         }
     });
     Layout {
