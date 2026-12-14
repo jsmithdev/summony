@@ -231,14 +231,15 @@
 
 /* Hyprland workspace indicator: accent circle with the desktop number. */
 .summony-window .desktop-circle {
-    min-width: 20px;
-    min-height: 20px;
-    padding: 0 5px;
+    min-width: 16px;
+    min-height: 16px;
+    padding: 0;
     border-radius: 9999px;
     background-color: var(--summony-accent);
     color: var(--summony-cp-crust);
     font-weight: bold;
-    font-size: 0.85em;
+    font-size: 0.75em;
+    line-height: 1;
 }
 
 /* Unread-notification badge on the top-bar bell. */

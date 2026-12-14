@@ -5,7 +5,6 @@
 ## 2026-12-09 (execution, M3)
 - Done: D11b (bell + notification list) per D11a: widget polls every 2 s (dunst `cmd0` history + `displayedLength`; mako `ListNotifications`/`ListHistory`), top-bar bell + unread badge (displayed count), panel with history rows (summary/app/HH:MM), "Dismiss all" (any supported daemon) + "Clear history" (dunst only), unsupported/no-daemon states. Mock-dunst e2e fixed and green: private-bus session config auto-launches the real dunst on first FDN call (mock lost the name race → readiness is now a marker file the mock touches once it owns the name; `just test-notifications`), a typo in the mock's `Notify` signature, and a dbus-python quirk (Int64 arrives as plain `int`, which overflows on `sv` serialization). All green: build, 67 tests, clippy/fmt.
 - Live smoke (D11b) — env left running for the human check (TODO on BOARD): the real bus's FDN owner is **quickshell** (`qs`, unsupported in v1), so the smoke daemon runs on a **private dbus session** with a **real dunst** (also required: GLib's single-instance name `io.github.summony` forbids two daemons on one session bus — a second exits with "Failed to register"). Setup in `/run/user/1000/summony-smoke/`: private `dbus-daemon` (addr in `bus.addr`), real dunst, smoke daemon (sandbox `XDG_RUNTIME_DIR` with symlink to the real `wayland-1` — the user's one-line fix — + sandbox `XDG_CONFIG_HOME` with `sidebar="left"`, `enabled_widgets=["notifications"]`), window shown, seed notification already in dunst history. Helper: `smoke.sh` (show/hide/notify/cleanup). Verified so far: daemon detects dunst, notification lands in dunst history, window shown; panel/badge rendering + the "Dismiss all" click are the human's part (no vision/OCR or input-injection tooling on this box).
-- Next: human runs the D11b live check (3 steps, ~1 min), then D12 (calendar widget).
 - Gotchas: (1) `notify-send -h` needs full `TYPE:NAME:VALUE` syntax (`-h int:timeout:60`), not `timeout:60`. (2) Plain `notify-send` on this box goes to quickshell's notification center, not dunst — the widget reports that daemon unsupported. (3) Two summony daemons cannot share one session bus (GLib name collision) — use a private bus or stop the first. (4) `hyprctl windows` does not list layer-shell surfaces. (5) The `dbus-daemon --print-address` redirect picked up stray pty output (Hyprland `[LOG]` lines) after the address — `smoke.sh` reads only line 1. (6) The smoke daemon's log periodically shows `Gtk-CRITICAL: Unable to register the application ... org.a11y.atspi.Registry` — the private bus has no accessibility registry; harmless, ignore.
 - Open questions: (none)
 
@@ -35,9 +34,3 @@
 ## 2026-12-07 (planning)
 - Done: captured product vision + stack into REQUIREMENTS.md; groomed BACKLOG.md (epics A–E, milestones M1–M4, ~25 sized stories with acceptance criteria); filled PROJECT.md goals/non-goals; recorded 5 architecture decisions in DECISIONS.md; filled justfile + AGENTS.md Commands with the Rust stack. BOARD.md intentionally untouched (planning mode).
 - Next: review backlog with the user (esp. open questions below), then promote M1 (A1–A3, B1–B4) into BOARD.md in an execution session.
-- Open questions: (1) "Walker" = Wox? (2) target DE(s) — GNOME/KDE/sway/Hyprland? (3) single binary with subcommands OK? (4) file-index scope defaults? (5) notifications strategy — needs D11a spike.
-
-## 2026-12-07
-- Done: scaffolded project with aboot
-- Next: (fill in)
-- Open questions: (none)
