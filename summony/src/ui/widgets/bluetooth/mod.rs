@@ -127,6 +127,7 @@ impl Widget for BtWidget {
             .spacing(6)
             .build();
         let power = gtk4::Switch::new();
+        power.add_css_class("bluetooth-power-toggle");
         power_row.add_css_class("bluetooth-power");
         let power_icon = gtk4::Image::from_icon_name("bluetooth-symbolic");
         power_icon.add_css_class("bluetooth-icon");
@@ -206,6 +207,11 @@ impl Widget for BtWidget {
                 power.set_sensitive(snap.available && !snap.busy);
                 if power.state() != snap.powered {
                     power.set_active(snap.powered);
+                }
+                if snap.powered {
+                    power.add_css_class("bluetooth-enabled");
+                } else {
+                    power.remove_css_class("bluetooth-enabled");
                 }
                 if let Some(state) = state_weak.upgrade() {
                     state.set_text(&match (snap.available, snap.powered) {

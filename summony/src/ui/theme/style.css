@@ -169,10 +169,21 @@
 }
 
 .summony-window .bluetooth-power {
-    margin-top: 6px;
-    padding: 8px 10px;
+    margin-top: 4px;
+    padding: 4px 8px;
     border-radius: 8px;
     background-color: var(--summony-surface);
+}
+
+.summony-window .bluetooth-power-toggle {
+    min-width: 32px;
+    min-height: 16px;
+}
+
+.summony-window .bluetooth-power-toggle:checked,
+.summony-window .bluetooth-power-toggle.bluetooth-enabled {
+    background-color: var(--summony-accent);
+    border-color: var(--summony-accent);
 }
 
 .summony-window .bluetooth-icon {
