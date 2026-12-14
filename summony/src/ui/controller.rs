@@ -57,6 +57,9 @@ pub struct UiController {
     /// 12 h (AM/PM) clock, mirrored from the config so the 1 s tick can
     /// read it without cloning the whole config.
     clock_12h: bool,
+    /// Hyprland's focused workspace (desktop number in the top-bar
+    /// circle); `None` until the first poll succeeds.
+    workspace: Option<i32>,
     /// The current main-area view (resting state).
     view: View,
     /// Monotonic id of the pending close animation; each `show()` or
@@ -108,6 +111,7 @@ impl UiController {
             has_widgets,
             sidebar_open: false,
             clock_12h: cfg.clock_12h,
+            workspace: None,
             view: View::Apps,
             close_id: 0,
         }
@@ -116,6 +120,18 @@ impl UiController {
     /// The clock format (12 h or 24 h), read by the layout's 1 s tick.
     pub(super) fn clock_12h(&self) -> bool {
         self.clock_12h
+    }
+
+    /// Update the desktop circle from the Hyprland poller; no-op when the
+    /// workspace is unchanged (the poller fires every ~750 ms).
+    pub(crate) fn set_workspace(&mut self, id: i32) {
+        if self.workspace == Some(id) {
+            return;
+        }
+        self.workspace = Some(id);
+        if let Some(layout) = self.layout.as_ref() {
+            layout.desktop_circle.set_text(&id.to_string());
+        }
     }
 
     pub fn show(&mut self, t0: Instant) -> Response {

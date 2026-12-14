@@ -247,6 +247,15 @@ fn start(app: &gtk4::Application) {
         crate::ui::theme::watch_style(style_store, cancel_style, style_rx).await;
     });
 
+    // Hyprland: mirror the focused workspace into the top-bar desktop
+    // circle (a no-op on other compositors).
+    let cancel_hypr = cancel.clone();
+    runtime.spawn(async move {
+        if crate::hyprland::is_hyprland() {
+            crate::hyprland::poll_workspace(cancel_hypr).await;
+        }
+    });
+
     runtime.spawn(async {
         // Clean shutdown on SIGTERM (B1).
         let mut sig = match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())

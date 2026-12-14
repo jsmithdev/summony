@@ -229,6 +229,18 @@
     color: var(--summony-cp-crust);
 }
 
+/* Hyprland workspace indicator: accent circle with the desktop number. */
+.summony-window .desktop-circle {
+    min-width: 20px;
+    min-height: 20px;
+    padding: 0 5px;
+    border-radius: 9999px;
+    background-color: var(--summony-accent);
+    color: var(--summony-cp-crust);
+    font-weight: bold;
+    font-size: 0.85em;
+}
+
 /* Unread-notification badge on the top-bar bell. */
 .summony-window .bell-badge {
     background-color: var(--summony-accent);

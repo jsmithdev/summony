@@ -17,6 +17,7 @@ mod desktop;
 mod engine;
 mod error;
 mod hotkey;
+mod hyprland;
 mod ipc;
 mod logging;
 mod search;

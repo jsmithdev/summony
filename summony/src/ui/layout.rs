@@ -77,6 +77,9 @@ pub(super) struct Layout {
     /// The top-bar clock label (re-rendered on 1 s ticks and when the
     /// 12 h/24 h format changes).
     pub(super) clock_label: gtk4::Label,
+    /// Hyprland workspace indicator (accent circle, desktop number);
+    /// hidden on other compositors.
+    pub(super) desktop_circle: gtk4::Label,
     /// Settings bottom sheet (slides up from the bottom of the main area).
     pub(super) settings_revealer: gtk4::Revealer,
     /// 12 h/24 h clock radios inside the settings sheet (GTK4 has no
@@ -129,7 +132,8 @@ pub(super) fn build(
         .build();
     root.add_css_class("summony-card");
 
-    let (top_bar, menu_button, de_name, bell, bell_badge, clock) = build_top_bar(config.clock_12h);
+    let (top_bar, menu_button, de_name, bell, bell_badge, clock, desktop_circle) =
+        build_top_bar(config.clock_12h);
     root.append(&top_bar);
     let top_bar_refs = TopBar {
         bell: bell.clone(),
@@ -380,6 +384,7 @@ pub(super) fn build(
         selection,
         clock_source,
         clock_label: clock.clone(),
+        desktop_circle,
         settings_revealer,
         clock_12h_radio,
         clock_24h_radio,
@@ -445,6 +450,7 @@ fn build_top_bar(
     gtk4::Button,
     gtk4::Label,
     gtk4::Label,
+    gtk4::Label,
 ) {
     let top = gtk4::CenterBox::builder().build();
     top.add_css_class("top-bar");
@@ -460,12 +466,19 @@ fn build_top_bar(
         .build();
     de.add_css_class("de-name");
     de.update_property(&[Property::Label("Desktop environment")]);
+    // Hyprland workspace indicator: accent circle with the desktop
+    // number, polled by the daemon (hidden on other compositors).
+    let desktop_circle = gtk4::Label::builder().label("1").build();
+    desktop_circle.add_css_class("desktop-circle");
+    desktop_circle.update_property(&[Property::Label("Workspace")]);
+    desktop_circle.set_visible(crate::hyprland::is_hyprland());
     let start = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Horizontal)
         .spacing(8)
         .build();
     start.append(&menu);
     start.append(&de);
+    start.append(&desktop_circle);
     let clock = gtk4::Label::builder()
         .label(crate::clock::format_now(clock_12h))
         .build();
@@ -493,7 +506,7 @@ fn build_top_bar(
     top.set_start_widget(Some(&start));
     top.set_center_widget(Some(&clock));
     top.set_end_widget(Some(&bell));
-    (top, menu, de, bell, bell_badge, clock)
+    (top, menu, de, bell, bell_badge, clock, desktop_circle)
 }
 
 fn build_search_entry() -> gtk4::Entry {

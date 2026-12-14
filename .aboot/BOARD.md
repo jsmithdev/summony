@@ -2,7 +2,7 @@
 
 ## NOW
 
-- [ ] hyprland integration via hyprctl, in the left of the top bar have an accent colored circle showing current desktop number
+- [x] hyprland integration via hyprctl, in the left of the top bar have an accent colored circle showing current desktop number
 - [x] 12 hour clock default hour time
 - [x] create a settings icon bottom right, slide up from bottom a new settings view, first setting can be a radio button for using a 12 or 24 hour clock
 - [x] E1. Autostart & service management — `summony install-service` (systemd user unit + Hyprland `exec-once` line); `summony status` reports daemon health + version
