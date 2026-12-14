@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 
-use elephant::{Action, Item};
+use modron::{Action, Item};
 
 /// The results list state (D5).
 #[derive(Default)]
@@ -99,7 +99,7 @@ impl ResultsState {
     }
 
     /// Dedupe by id (keep the highest score) and sort (score desc,
-    /// title asc, id asc) — mirrors `elephant::score::rank` ordering.
+    /// title asc, id asc) — mirrors `modron::score::rank` ordering.
     fn dedupe_and_sort(&mut self) {
         let mut best: HashMap<String, Item> = HashMap::with_capacity(self.items.len());
         for item in self.items.drain(..) {
@@ -147,7 +147,7 @@ fn result_priority(action: &Action) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use elephant::Action;
+    use modron::Action;
 
     fn item(id: &str, score: f64) -> Item {
         let mut item = Item::new(id, id, Action::Custom(id.to_string()));

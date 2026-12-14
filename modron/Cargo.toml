@@ -1,5 +1,5 @@
 [package]
-name = "elephant"
+name = "modron"
 description = "summony's async data engine — concurrent providers, no GTK"
 version.workspace = true
 edition.workspace = true

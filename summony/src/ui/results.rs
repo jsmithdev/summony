@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use elephant::Item;
 use gtk4::prelude::*;
+use modron::Item;
 
 const FALLBACK_ICON: &str = "application-x-symbolic";
 
@@ -135,7 +135,7 @@ pub(super) fn build_factory() -> gtk4::SignalListItemFactory {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use elephant::Action;
+    use modron::Action;
 
     fn item(title: &str, subtitle: Option<&str>, icon: Option<&str>) -> Item {
         let mut item = Item::new("id-1", title, Action::CopyText(title.to_string()));

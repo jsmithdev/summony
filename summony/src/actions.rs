@@ -10,7 +10,7 @@ use gtk4::gio;
 use gtk4::gio::prelude::*;
 use tracing::{debug, warn};
 
-use elephant::Action;
+use modron::Action;
 
 /// The shell for command actions: `$SHELL`, else `/bin/sh` (C10).
 pub fn shell() -> String {

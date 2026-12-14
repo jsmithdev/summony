@@ -1,13 +1,13 @@
 [workspace]
 resolver = "2"
-members = ["elephant", "summony"]
+members = ["modron", "summony"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 
 [workspace.dependencies]
-elephant = { path = "elephant" }
+modron = { path = "modron" }
 # UI stack
 gtk4 = { version = "0.11", features = ["v4_10"] }
 libadwaita = "0.9"

@@ -1,4 +1,4 @@
-//! Engine wiring (M2): builds the elephant engine from the live config
+//! Engine wiring (M2): builds the Modron engine from the live config
 //! on the background runtime, keeps the provider index watchers alive,
 //! and bridges the GDK clipboard into the GTK-free engine.
 
@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::info;
 
 use crate::config::Config;
-use elephant::{
+use modron::{
     AppsProvider, CalculatorProvider, ClipboardProvider, ClipboardSource, CommandProvider, Engine,
     FilesProvider, Provider, UsageStats, WebProvider, default_path,
 };

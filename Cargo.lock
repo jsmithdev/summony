@@ -265,23 +265,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
-name = "elephant"
-version = "0.1.0"
-dependencies = [
- "dirs",
- "meval",
- "notify",
- "nucleo",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
- "tokio",
- "tokio-util",
- "tracing",
-]
-
-[[package]]
 name = "endi"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1080,6 +1063,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "modron"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "meval",
+ "notify",
+ "nucleo",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "ndk-context"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1584,12 +1584,12 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "dirs",
- "elephant",
  "glib",
  "glib-macros",
  "gtk4",
  "gtk4-layer-shell",
  "libadwaita",
+ "modron",
  "notify",
  "serde",
  "serde_json",

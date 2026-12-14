@@ -30,7 +30,7 @@ struct InFlight {
     cancel: CancellationToken,
 }
 
-/// The Elephant engine (C1).
+/// The Modron engine (C1).
 ///
 /// Cloning is cheap; all state is shared.
 #[derive(Clone)]

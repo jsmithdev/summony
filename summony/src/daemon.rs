@@ -151,7 +151,7 @@ fn start(app: &gtk4::Application) {
     let cancel_ipc = cancel.clone();
     let cancel_cfg = cancel.clone();
 
-    // Engine (M2): the GTK-free elephant engine, built from the live
+    // Engine (M2): the GTK-free Modron engine, built from the live
     // config on the background runtime and rebuilt on hot-reload.
     let engine_handle = Arc::new(crate::engine::EngineHandle::new());
     let clipboard_cache = Arc::new(crate::engine::ClipboardCache::new());

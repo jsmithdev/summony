@@ -1,4 +1,4 @@
-//! Elephant — summony's asynchronous data engine.
+//! Modron — summony's asynchronous data engine.
 //!
 //! A query is broadcast to every enabled **provider** (apps, files,
 //! calculator, clipboard, web search, command runner) concurrently; scored
