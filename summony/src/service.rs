@@ -1,5 +1,5 @@
 //! Autostart & service management (E1): `summony install-service` installs
-//! a systemd user unit (or a Hyprland `exec-once` line on Hyprland) so the
+//! a systemd user unit (or a Hyprland Lua start hook on Hyprland) so the
 //! daemon starts at login; `summony status` reports daemon health, version,
 //! and autostart state.
 
@@ -29,16 +29,14 @@ pub fn unit_path() -> PathBuf {
         .join(UNIT_NAME)
 }
 
-/// Path of the Hyprland config.
-fn hyprland_conf() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("hypr").join("hyprland.conf"))
+/// Path of the Hyprland Lua config.
+fn hyprland_lua_config() -> Option<PathBuf> {
+    dirs::config_dir().map(|d| d.join("hypr").join("hyprland.lua"))
 }
 
-/// True when a line in `hyprland.conf` already starts the daemon.
-fn hyprland_autostarted(content: &str) -> bool {
-    content
-        .lines()
-        .any(|l| l.trim_start().starts_with("exec-once") && l.contains("--gapplication-service"))
+/// True when the summony Lua start hook is already present.
+fn hyprland_lua_autostarted(content: &str) -> bool {
+    content.contains("-- summony autostart") && content.contains("--gapplication-service")
 }
 
 /// Install autostart for the current desktop environment (E1).
@@ -53,36 +51,48 @@ pub fn install() -> Result<(), AppError> {
     }
 }
 
-/// Add an `exec-once` line to hyprland.conf (idempotent).
+/// Add a Lua start hook to hyprland.lua (idempotent).
 fn hyprland_install(bin: &Path) -> Result<(), AppError> {
-    let conf =
-        hyprland_conf().ok_or_else(|| AppError::Other("no XDG config directory".to_string()))?;
-    let line = format!("exec-once = {}", daemon_command(bin));
-    let existing = std::fs::read_to_string(&conf).unwrap_or_default();
-    if hyprland_autostarted(&existing) {
+    let config = hyprland_lua_config()
+        .ok_or_else(|| AppError::Other("no XDG config directory".to_string()))?;
+    let block = format!(
+        "-- summony autostart\nhl.on(\"hyprland.start\", function()\n    hl.exec_cmd({})\nend)",
+        lua_string(&daemon_command(bin))
+    );
+    let existing = std::fs::read_to_string(&config).unwrap_or_default();
+    if hyprland_lua_autostarted(&existing) {
         println!(
-            "Hyprland autostart already configured in {}:",
-            conf.display()
+            "Hyprland Lua autostart already configured in {}:",
+            config.display()
         );
-        println!("    {line}");
+        println!("    {block}");
         return Ok(());
     }
-    if let Some(parent) = conf.parent() {
+    if let Some(parent) = config.parent() {
         std::fs::create_dir_all(parent)?;
     }
     let mut content = existing;
     if !content.is_empty() && !content.ends_with('\n') {
         content.push('\n');
     }
-    content.push_str(&line);
+    content.push_str(&block);
     content.push('\n');
-    std::fs::write(&conf, content)?;
-    println!("Added autostart to {}:", conf.display());
-    println!("    {line}");
+    std::fs::write(&config, content)?;
+    println!("Added autostart to {}:", config.display());
+    println!("    {block}");
     println!();
     println!("Reload Hyprland to apply (or restart the compositor):");
     println!("    hyprctl reload");
     Ok(())
+}
+
+fn lua_string(value: &str) -> String {
+    let escaped = value
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+        .replace('\r', "\\r");
+    format!("\"{escaped}\"")
 }
 
 /// Write a systemd user unit, enable it, and start the daemon if it is not
@@ -173,11 +183,11 @@ fn autostart_state() -> String {
             .unwrap_or_else(|| "unknown".to_string());
         return format!("systemd user unit ({UNIT_NAME}, {enabled})");
     }
-    if let Some(conf) = hyprland_conf()
-        && let Ok(content) = std::fs::read_to_string(&conf)
-        && hyprland_autostarted(&content)
+    if let Some(config) = hyprland_lua_config()
+        && let Ok(content) = std::fs::read_to_string(&config)
+        && hyprland_lua_autostarted(&content)
     {
-        return "Hyprland exec-once".to_string();
+        return "Hyprland Lua start hook".to_string();
     }
     "not configured".to_string()
 }
@@ -195,16 +205,15 @@ mod tests {
     }
 
     #[test]
-    fn hyprland_autostart_detection() {
-        assert!(hyprland_autostarted(
-            "exec-once = /usr/bin/summony --gapplication-service\n"
+    fn hyprland_lua_autostart_detection() {
+        assert!(hyprland_lua_autostarted(
+            "-- summony autostart\nhl.on(\"hyprland.start\", function()\n    hl.exec_cmd(\"/usr/bin/summony --gapplication-service\")\nend)\n"
         ));
-        assert!(hyprland_autostarted(
-            "  exec-once = /opt/summony --gapplication-service\n"
+        assert!(!hyprland_lua_autostarted(
+            "hl.exec_cmd(\"/usr/bin/summony --gapplication-service\")\n"
         ));
-        assert!(!hyprland_autostarted("bind = Super+D, /usr/bin/summony\n"));
-        assert!(!hyprland_autostarted(
-            "# exec-once = /usr/bin/summony --gapplication-service\n"
+        assert!(!hyprland_lua_autostarted(
+            "bind = Super+D, /usr/bin/summony\n"
         ));
     }
 

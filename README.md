@@ -25,22 +25,40 @@ idle RAM < 100 MB, check with `summony stats`).
 
 ## Install
 
-System packages (Debian/Ubuntu names; other distros: GTK ≥ 4.10, libadwaita,
-gtk4-layer-shell):
+Install the native build dependencies for your distribution:
 
 ```sh
-sudo apt install libgtk-4-dev libadwaita-1-dev libgtk4-layer-shell-dev
+# Debian 13+ / Ubuntu 24.04+
+sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev libgtk4-layer-shell-dev
 ```
-
-Build:
 
 ```sh
-git clone <repo> && cd summony
-just build                 # or: cargo build --release
+# Fedora
+sudo dnf install gcc pkgconf-pkg-config gtk4-devel libadwaita-devel gtk4-layer-shell-devel
 ```
 
-The binary lands in `target/release/summony` — put it somewhere on your
-`PATH` (e.g. `cargo install --path .` or copy it to `~/.local/bin`).
+```sh
+# Arch Linux
+sudo pacman -S --needed base-devel pkgconf gtk4 libadwaita gtk4-layer-shell
+```
+
+You also need the stable Rust toolchain ([rustup.rs](https://rustup.rs/)).
+
+Build and install:
+
+```sh
+git clone https://github.com/jsmithdev/summony.git
+cd summony
+cargo build --release
+install -Dm755 target/release/summony "$HOME/.local/bin/summony"
+```
+
+Make sure `~/.local/bin` is on your `PATH` before running `summony`. Arch
+users can also install the package attached to a [GitHub release](https://github.com/jsmithdev/summony/releases):
+
+```sh
+sudo pacman -U ./summony-*.pkg.tar.zst
+```
 
 Optional: install [`cliphist`](https://github.com/clipman/cliphist) for
 clipboard *history*. Without it the clipboard provider degrades to the
@@ -63,27 +81,31 @@ summony install-service          # 4. autostart the daemon at login
 
 **Hotkey.** `summony hotkey register` binds the configured `hotkey`
 (default `Super+D`) to the `summony` binary *live* via Hyprland's D-Bus
-API (`bindexec`) and prints the bind id. To make it persistent, add to
-`~/.config/hypr/hyprland.conf`:
+API (`bindexec`) and prints the bind id. To make it persistent, add this to
+`~/.config/hypr/hyprland.lua` (the default Hyprland Lua config):
 
-```
-bind = Super+D, /path/to/summony
-```
-
-(If your Hyprland build lacks D-Bus support, the command prints this line
-for you instead.)
-
-**Autostart.** `summony install-service` appends an idempotent line to
-`~/.config/hypr/hyprland.conf`:
-
-```
-exec-once = /path/to/summony --gapplication-service
+```lua
+hl.bind("SUPER + D", hl.dsp.exec_cmd("/path/to/summony"))
 ```
 
-then reload: `hyprctl reload`.
+Replace `/path/to/summony` with the installed binary path. If your Hyprland
+build lacks D-Bus support, `summony hotkey register` prints the equivalent
+Lua binding for you.
 
-**Unregister.** `summony hotkey unregister` prints the `bind` line to
-remove (Hyprland has no D-Bus unbind for exec binds).
+**Autostart.** `summony install-service` adds an idempotent start hook to
+`~/.config/hypr/hyprland.lua`:
+
+```lua
+hl.on("hyprland.start", function()
+  hl.exec_cmd("/path/to/summony --gapplication-service")
+end)
+```
+
+Hyprland watches the config for changes; to apply it immediately, run
+`hyprctl reload`.
+
+**Unregister.** `summony hotkey unregister` prints the Lua binding to remove
+from `~/.config/hypr/hyprland.lua`; then reload with `hyprctl reload`.
 
 ### KDE Plasma
 

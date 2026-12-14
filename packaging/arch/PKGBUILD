@@ -1,0 +1,20 @@
+pkgname=summony
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Instant all-in-one launcher for Linux"
+arch=('x86_64')
+url="https://github.com/jsmithdev/summony"
+depends=('gtk4' 'libadwaita' 'gtk4-layer-shell')
+makedepends=('git' 'rust')
+source=("$pkgname::git+$url.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+build() {
+    cd "$srcdir/$pkgname"
+    cargo build --release --locked --package summony
+}
+
+package() {
+    cd "$srcdir/$pkgname"
+    install -Dm755 target/release/summony "$pkgdir/usr/bin/summony"
+}

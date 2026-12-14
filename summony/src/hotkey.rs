@@ -90,9 +90,9 @@ pub fn unregister(config: &Config) -> Result<(), AppError> {
     if desktop.contains("Hyprland") {
         // Hyprland has no D-Bus unbind for exec binds (B3).
         println!(
-            "Hyprland has no D-Bus unbind for exec binds. Remove this line from ~/.config/hypr/hyprland.conf:"
+            "Hyprland has no D-Bus unbind for exec binds. Remove this line from ~/.config/hypr/hyprland.lua:"
         );
-        println!("    bind = {hotkey}, {}", bin.display());
+        println!("    {}", hyprland_lua_bind(&hotkey, &bin));
         println!("then reload the config:");
         println!("    hyprctl reload");
         Ok(())
@@ -131,6 +131,7 @@ fn current_exe() -> Result<PathBuf, AppError> {
 
 fn hyprland_register(hotkey: &str, bin: &Path) -> Result<(), AppError> {
     let keybind = format!("{hotkey}, {}", bin.display());
+    let config_line = hyprland_lua_bind(hotkey, bin);
     match with_session_bus(async {
         let conn = zbus::Connection::session().await?;
         let proxy = Hyprland1Proxy::new(&conn).await?;
@@ -138,20 +139,55 @@ fn hyprland_register(hotkey: &str, bin: &Path) -> Result<(), AppError> {
     }) {
         Ok(id) => {
             println!("Registered hotkey '{hotkey}' with Hyprland (bind id {id}).");
-            println!("To make it persistent, add this to ~/.config/hypr/hyprland.conf:");
-            println!("    bind = {keybind}");
+            println!("To make it persistent, add this to ~/.config/hypr/hyprland.lua:");
+            println!("    {config_line}");
         }
         // Some Hyprland builds ship without D-Bus support: degrade to the
         // persistent config line (B3).
         Err(e) => {
             println!("Hyprland's D-Bus API is not available ({e}).");
-            println!("Add this to ~/.config/hypr/hyprland.conf instead:");
-            println!("    bind = {keybind}");
+            println!("Add this to ~/.config/hypr/hyprland.lua instead:");
+            println!("    {config_line}");
             println!("then reload the config:");
             println!("    hyprctl reload");
         }
     }
     Ok(())
+}
+
+fn hyprland_lua_bind(hotkey: &str, bin: &Path) -> String {
+    let mut parts = hotkey.split('+').collect::<Vec<_>>();
+    let key = parts.pop().unwrap_or_default();
+    let modifiers = parts
+        .iter()
+        .map(|modifier| {
+            if modifier.eq_ignore_ascii_case("control") {
+                "CTRL".to_string()
+            } else {
+                modifier.to_ascii_uppercase()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" + ");
+    let keys = if modifiers.is_empty() {
+        key.to_string()
+    } else {
+        format!("{modifiers} + {key}")
+    };
+    format!(
+        "hl.bind({}, hl.dsp.exec_cmd({}))",
+        lua_string(&keys),
+        lua_string(&bin.display().to_string())
+    )
+}
+
+fn lua_string(value: &str) -> String {
+    let escaped = value
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+        .replace('\r', "\\r");
+    format!("\"{escaped}\"")
 }
 
 fn kde_register(hotkey: &str, bin: &Path) -> Result<(), AppError> {
@@ -240,4 +276,22 @@ fn println_other_instructions(desktop: &str, hotkey: &str, bin: &Path) {
     println!("No D-Bus hotkey API detected for {desktop}. Bind this in your compositor config:");
     println!("    {hotkey} → {}", bin.display());
     debug!("desktop env: {desktop}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::hyprland_lua_bind;
+    use std::path::Path;
+
+    #[test]
+    fn hyprland_lua_bind_uses_exec_dispatcher_and_normalizes_modifiers() {
+        assert_eq!(
+            hyprland_lua_bind("Super+D", Path::new("/usr/bin/summony")),
+            "hl.bind(\"SUPER + D\", hl.dsp.exec_cmd(\"/usr/bin/summony\"))"
+        );
+        assert_eq!(
+            hyprland_lua_bind("Control+Shift+Space", Path::new("/usr/bin/summony")),
+            "hl.bind(\"CTRL + SHIFT + Space\", hl.dsp.exec_cmd(\"/usr/bin/summony\"))"
+        );
+    }
 }

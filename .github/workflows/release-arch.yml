@@ -1,0 +1,38 @@
+name: Arch Linux release package
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set package version from tag
+        run: sed -i "s/^pkgver=.*/pkgver=${GITHUB_REF_NAME#v}/" packaging/arch/PKGBUILD
+
+      - name: Build package in Arch Linux
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace/packaging/arch \
+            archlinux:latest bash -euc '
+              pacman -Syu --noconfirm --needed base-devel git rust gtk4 libadwaita gtk4-layer-shell pkgconf shadow util-linux
+              useradd --create-home builder
+              chown -R builder:builder /workspace/packaging
+              runuser -u builder -- makepkg --noconfirm --syncdeps --cleanbuild
+              mkdir -p /workspace/dist
+              cp summony-*.pkg.tar.zst /workspace/dist/
+            '
+
+      - name: Attach package to GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.pkg.tar.zst
+          fail_on_unmatched_files: true
