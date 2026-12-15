@@ -76,9 +76,12 @@ impl AppsProvider {
     /// Watch the app dirs and rebuild the index on change (C3).
     pub async fn watch(self: &Arc<Self>, cancel: CancellationToken) {
         let (tx, mut rx) = mpsc::unbounded_channel::<notify::Result<notify::Event>>();
-        let mut watcher = match notify::recommended_watcher(move |res| {
-            let _ = tx.send(res);
-        }) {
+        let mut watcher = match notify::RecommendedWatcher::new(
+            move |res| {
+                let _ = tx.send(res);
+            },
+            watcher_config(),
+        ) {
             Ok(w) => w,
             Err(e) => {
                 warn!("apps: watcher unavailable: {e}");
@@ -104,7 +107,7 @@ impl AppsProvider {
                 res = rx.recv() => {
                     let Some(res) = res else { break };
                     match res {
-                        Ok(_) => {
+                        Ok(event) if affects_index(&event) => {
                             tokio::time::sleep(debounce).await;
                             if cancel.is_cancelled() {
                                 break;
@@ -115,6 +118,7 @@ impl AppsProvider {
                             *self.index.write().unwrap_or_else(|p| p.into_inner()) = index;
                             debug!(apps = count, elapsed = ?t0.elapsed(), "apps: index refreshed");
                         }
+                        Ok(_) => {}
                         Err(e) => warn!("apps: watcher error: {e}"),
                     }
                 }
@@ -133,6 +137,65 @@ impl AppsProvider {
             score: 0.0,
             provider: ID.to_string(),
         }
+    }
+}
+
+fn watcher_config() -> notify::Config {
+    notify::Config::default().with_event_kinds(notify::EventKindMask::CORE)
+}
+
+fn affects_index(event: &notify::Event) -> bool {
+    matches!(
+        event.kind,
+        notify::EventKind::Create(_) | notify::EventKind::Modify(_) | notify::EventKind::Remove(_)
+    )
+}
+
+#[cfg(test)]
+mod watcher_event_tests {
+    use super::{affects_index, watcher_config};
+    use notify::event::{AccessKind, AccessMode, CreateKind, ModifyKind, RemoveKind};
+    use notify::{Event, EventKind, RecursiveMode, Watcher};
+    use std::time::Duration;
+
+    #[test]
+    fn ignores_read_events_but_tracks_changes() {
+        for kind in [
+            EventKind::Access(AccessKind::Open(AccessMode::Read)),
+            EventKind::Access(AccessKind::Read),
+            EventKind::Access(AccessKind::Close(AccessMode::Read)),
+        ] {
+            assert!(!affects_index(&Event::new(kind)));
+        }
+        for kind in [
+            EventKind::Create(CreateKind::File),
+            EventKind::Modify(ModifyKind::Any),
+            EventKind::Remove(RemoveKind::File),
+        ] {
+            assert!(affects_index(&Event::new(kind)));
+        }
+    }
+
+    #[test]
+    fn watcher_ignores_reads_and_reports_writes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("app.desktop");
+        std::fs::write(&path, "original").unwrap();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let mut watcher = notify::RecommendedWatcher::new(sender, watcher_config()).unwrap();
+        watcher
+            .watch(dir.path(), RecursiveMode::NonRecursive)
+            .unwrap();
+
+        std::fs::read_to_string(&path).unwrap();
+        assert!(receiver.recv_timeout(Duration::from_millis(200)).is_err());
+
+        std::fs::write(&path, "updated").unwrap();
+        let event = receiver
+            .recv_timeout(Duration::from_secs(2))
+            .unwrap()
+            .unwrap();
+        assert!(affects_index(&event));
     }
 }
 

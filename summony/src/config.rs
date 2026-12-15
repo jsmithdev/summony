@@ -198,9 +198,12 @@ pub async fn watch_config(
     on_reload: ReloadCallback,
 ) {
     let (tx, mut rx) = mpsc::unbounded_channel::<notify::Result<notify::Event>>();
-    let mut watcher = match notify::recommended_watcher(move |res| {
-        let _ = tx.send(res);
-    }) {
+    let mut watcher = match notify::RecommendedWatcher::new(
+        move |res| {
+            let _ = tx.send(res);
+        },
+        notify::Config::default().with_event_kinds(notify::EventKindMask::CORE),
+    ) {
         Ok(w) => w,
         Err(e) => {
             warn!("config watcher unavailable: {e}");

@@ -93,4 +93,10 @@ clear:
 	pkill -TERM -f 'cargo run -p summony -- --gapplication-[s]ervice' || true
 	sleep 1
 	kill -9 $(pidof summony) || true
+
+install:
+	sudo pacman -S --needed base-devel pkgconf gtk4 libadwaita gtk4-layer-shell
+	cargo build --release --locked --package summony
+	install -Dm755 target/release/summony "$HOME/.local/bin/summony"
+	summony --gapplication-service
 # aboot:end
