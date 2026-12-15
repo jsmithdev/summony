@@ -66,8 +66,6 @@ pub(super) struct Layout {
     /// desktop. It shares the card's iris reveal — the same circle, same
     /// center, same radius — and is hidden/shown with the card.
     pub(super) scrim: IrisWindow,
-    pub(super) de_name: gtk4::Label,
-    pub(super) menu_button: gtk4::Button,
     pub(super) bell: gtk4::Button,
     pub(super) bell_badge: gtk4::Label,
     pub(super) search_entry: gtk4::Entry,
@@ -77,9 +75,9 @@ pub(super) struct Layout {
     /// The top-bar clock label (re-rendered on 1 s ticks and when the
     /// 12 h/24 h format changes).
     pub(super) clock_label: gtk4::Label,
-    /// Hyprland workspace indicator (accent circle, desktop number);
-    /// hidden on other compositors.
-    pub(super) desktop_circle: gtk4::Label,
+    /// Hyprland workspace row: a flat number per in-use workspace plus
+    /// one empty slot; hidden on other compositors.
+    pub(super) workspaces_row: gtk4::Box,
     /// Settings bottom sheet (slides up from the bottom of the main area).
     pub(super) settings_revealer: gtk4::Revealer,
     /// 12 h/24 h clock radios inside the settings sheet (GTK4 has no
@@ -132,8 +130,7 @@ pub(super) fn build(
         .build();
     root.add_css_class("summony-card");
 
-    let (top_bar, menu_button, de_name, bell, bell_badge, clock, desktop_circle) =
-        build_top_bar(config.clock_12h);
+    let (top_bar, bell, bell_badge, clock, workspaces_row) = build_top_bar(config.clock_12h);
     root.append(&top_bar);
     let top_bar_refs = TopBar {
         bell: bell.clone(),
@@ -141,7 +138,7 @@ pub(super) fn build(
     };
 
     // Middle row (D7): [left dock] [search + results + footer] [right dock].
-    // Each dock sits in a revealer so the menu button can slide it in/out.
+    // Each dock sits in a revealer so the sidebar can be slid in/out.
     let middle = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Horizontal)
         .spacing(12)
@@ -221,7 +218,6 @@ pub(super) fn build(
         host,
         &top_bar_refs,
     );
-    menu_button.set_visible(config.sidebar != SidebarSide::None && !enabled.is_empty());
 
     window.init_layer_shell();
     window.set_layer(Layer::Overlay);
@@ -306,17 +302,22 @@ pub(super) fn build(
     });
     window.add_controller(nav_keys);
 
-    // Sidebar keyboard: an arrow toward the dock opens it from the menu
-    // button and moves focus into the first panel; an arrow back toward
-    // the main area closes it from inside the dock. Key events bubble
-    // from the focus widget, so each controller only sees keys for its
-    // own subtree — widgets that consume arrows (e.g. the Wi-Fi password
-    // entry) keep normal behavior.
+    // Sidebar keyboard: an arrow toward the dock opens it from the
+    // search entry (with the cursor at the dock-side edge) and moves
+    // focus into the first panel; an arrow back toward the main area
+    // closes it from inside the dock. The entry's controller runs in
+    // the capture phase so it can intercept the arrow before the entry
+    // moves the cursor; key events bubble from the focus widget, so
+    // widgets that consume arrows (e.g. the Wi-Fi password entry) keep
+    // normal behavior.
     let side_cell = Rc::new(Cell::new(config.sidebar));
     {
         let side = side_cell.clone();
-        let btn_keys = gtk4::EventControllerKey::new();
-        btn_keys.connect_key_pressed(move |_ctrl, keyval, _code, _state| {
+        let entry = search_entry.clone();
+        let entry_for_keys = entry.clone();
+        let entry_keys = gtk4::EventControllerKey::new();
+        entry_keys.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        entry_keys.connect_key_pressed(move |_ctrl, keyval, _code, _state| {
             let toward = match side.get() {
                 SidebarSide::Left => gdk::Key::Left,
                 SidebarSide::Right => gdk::Key::Right,
@@ -325,10 +326,20 @@ pub(super) fn build(
             if keyval != toward {
                 return glib::Propagation::Proceed;
             }
+            // Only at the dock-side edge of the text: Left with the
+            // cursor at the start, Right with it at the end.
+            let at_edge = if toward == gdk::Key::Left {
+                entry_for_keys.position() == 0
+            } else {
+                entry_for_keys.position() >= entry_for_keys.text_length() as i32
+            };
+            if !at_edge {
+                return glib::Propagation::Proceed;
+            }
             later(|s| s.ui.open_sidebar_and_focus_dock());
             glib::Propagation::Stop
         });
-        menu_button.add_controller(btn_keys);
+        entry.add_controller(entry_keys);
     }
     {
         let dock_keys = gtk4::EventControllerKey::new();
@@ -377,8 +388,6 @@ pub(super) fn build(
     Layout {
         window,
         scrim,
-        de_name,
-        menu_button,
         bell,
         bell_badge,
         search_entry,
@@ -386,7 +395,7 @@ pub(super) fn build(
         selection,
         clock_source,
         clock_label: clock.clone(),
-        desktop_circle,
+        workspaces_row,
         settings_revealer,
         clock_12h_radio,
         clock_24h_radio,
@@ -449,38 +458,26 @@ fn build_top_bar(
     gtk4::CenterBox,
     gtk4::Button,
     gtk4::Label,
-    gtk4::Button,
     gtk4::Label,
-    gtk4::Label,
-    gtk4::Label,
+    gtk4::Box,
 ) {
     let top = gtk4::CenterBox::builder().build();
     top.add_css_class("top-bar");
-    // Menu button: toggles the sidebar; hidden when there is nothing to
-    // dock (no enabled widgets or `sidebar = "none"`).
-    let menu = gtk4::Button::builder().build();
-    menu.add_css_class("menu-button");
-    menu.set_icon_name("open-menu-symbolic");
-    menu.update_property(&[Property::Label("Toggle sidebar")]);
-    menu.connect_clicked(move |_| later(|s| s.ui.toggle_sidebar()));
-    let de = gtk4::Label::builder()
-        .label(crate::desktop::detect())
-        .build();
-    de.add_css_class("de-name");
-    de.update_property(&[Property::Label("Desktop environment")]);
-    // Hyprland workspace indicator: accent circle with the desktop
-    // number, polled by the daemon (hidden on other compositors).
-    let desktop_circle = gtk4::Label::builder().label("1").build();
-    desktop_circle.add_css_class("desktop-circle");
-    desktop_circle.update_property(&[Property::Label("Workspace")]);
-    desktop_circle.set_visible(crate::hyprland::is_hyprland());
-    let start = gtk4::Box::builder()
+    // Hyprland workspace row: a flat number per in-use workspace plus
+    // one empty slot; clicking a number switches to that workspace.
+    // The scrolled window keeps the row reachable when it overflows.
+    // Pollled by the daemon (hidden on other compositors).
+    let workspaces_row = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Horizontal)
-        .spacing(8)
+        .spacing(2)
         .build();
-    start.append(&menu);
-    start.append(&de);
-    start.append(&desktop_circle);
+    workspaces_row.add_css_class("workspaces");
+    let workspaces_scroll = gtk4::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk4::PolicyType::Automatic)
+        .vscrollbar_policy(gtk4::PolicyType::Never)
+        .build();
+    workspaces_scroll.set_child(Some(&workspaces_row));
+    workspaces_scroll.set_visible(crate::hyprland::is_hyprland());
     let clock = gtk4::Label::builder()
         .label(crate::clock::format_now(clock_12h))
         .build();
@@ -505,10 +502,53 @@ fn build_top_bar(
     bell_box.append(&bell_badge);
     bell.set_child(Some(&bell_box));
     bell.set_visible(false);
-    top.set_start_widget(Some(&start));
+    top.set_start_widget(Some(&workspaces_scroll));
     top.set_center_widget(Some(&clock));
     top.set_end_widget(Some(&bell));
-    (top, menu, de, bell, bell_badge, clock, desktop_circle)
+    (top, bell, bell_badge, clock, workspaces_row)
+}
+
+impl Layout {
+    /// Render the workspace row: a flat number per in-use workspace
+    /// (the focused one highlighted) plus one empty slot for the next
+    /// workspace. Rebuilds the row on every call.
+    pub(super) fn render_workspaces(&self, workspaces: &[crate::hyprland::Workspace]) {
+        while let Some(child) = self.workspaces_row.first_child() {
+            self.workspaces_row.remove(&child);
+        }
+        let in_use: Vec<&crate::hyprland::Workspace> =
+            workspaces.iter().filter(|w| w.windows > 0).collect();
+        for ws in &in_use {
+            let button = gtk4::Button::with_label(&ws.id.to_string());
+            button.add_css_class("workspace");
+            if ws.focused {
+                button.add_css_class("active");
+            }
+            let id = ws.id;
+            button.connect_clicked(move |_| crate::hyprland::dispatch_workspace(id));
+            self.workspaces_row.append(&button);
+        }
+        // The trailing empty slot: the next workspace to open (the
+        // focused one when it is already empty).
+        let next = in_use.iter().map(|w| w.id).max().unwrap_or(1) + 1;
+        let focused_empty = workspaces
+            .iter()
+            .find(|w| w.focused)
+            .is_some_and(|w| w.windows == 0);
+        let target = workspaces
+            .iter()
+            .find(|w| w.focused && w.windows == 0)
+            .map(|w| w.id)
+            .unwrap_or(next);
+        let empty = gtk4::Button::with_label("•");
+        empty.add_css_class("workspace");
+        empty.add_css_class("empty");
+        if focused_empty {
+            empty.add_css_class("active");
+        }
+        empty.connect_clicked(move |_| crate::hyprland::dispatch_workspace(target));
+        self.workspaces_row.append(&empty);
+    }
 }
 
 fn build_search_entry() -> gtk4::Entry {

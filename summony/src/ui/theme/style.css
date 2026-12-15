@@ -240,17 +240,55 @@
     color: var(--summony-cp-crust);
 }
 
-/* Hyprland workspace indicator: accent circle with the desktop number. */
-.summony-window .desktop-circle {
-    min-width: 16px;
-    min-height: 16px;
-    padding: 0;
-    border-radius: 9999px;
-    background-color: var(--summony-accent);
-    color: var(--summony-cp-crust);
+/* Hyprland workspace row: flat, uncolored numbers; the focused
+   workspace is highlighted (accent + bold), the trailing empty slot is
+   faint. */
+.summony-window .workspaces {
+    /* the row itself is transparent over the top bar */
+}
+.summony-window .workspace {
+    min-width: 22px;
+    min-height: 20px;
+    padding: 0 4px;
+    border-radius: 6px;
+    background-color: transparent;
+    color: var(--summony-cp-subtext1);
+    font-size: 0.8em;
+}
+.summony-window .workspace:hover {
+    background-color: rgba(205, 214, 244, 0.08);
+}
+.summony-window .workspace.active {
+    color: var(--summony-accent);
     font-weight: bold;
-    font-size: 0.75em;
-    line-height: 1;
+}
+.summony-window .workspace.empty {
+    color: var(--summony-cp-overlay0);
+}
+.summony-window .workspace.empty.active {
+    color: var(--summony-accent);
+}
+
+/* Right-click menu on a result row (an app's secondary actions). The
+   popover is a separate surface, so it carries its own colors instead
+   of the window's variables. */
+popover.item-menu-popover,
+popover.item-menu-popover.background {
+    background-color: #313244; /* Surface0 */
+    color: #cdd6f4;            /* Text */
+    border: 1px solid #45475a; /* Surface1 */
+    border-radius: 10px;
+}
+.item-menu {
+    padding: 4px;
+}
+.item-menu button.flat {
+    border-radius: 6px;
+    padding: 4px 10px;
+    background-color: transparent;
+}
+.item-menu button.flat:hover {
+    background-color: rgba(205, 214, 244, 0.08);
 }
 
 /* Unread-notification badge on the top-bar bell. */

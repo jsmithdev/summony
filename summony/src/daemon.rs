@@ -247,12 +247,12 @@ fn start(app: &gtk4::Application) {
         crate::ui::theme::watch_style(style_store, cancel_style, style_rx).await;
     });
 
-    // Hyprland: mirror the focused workspace into the top-bar desktop
-    // circle (a no-op on other compositors).
+    // Hyprland: mirror the workspaces into the top-bar workspace row
+    // (a no-op on other compositors).
     let cancel_hypr = cancel.clone();
     runtime.spawn(async move {
         if crate::hyprland::is_hyprland() {
-            crate::hyprland::poll_workspace(cancel_hypr).await;
+            crate::hyprland::poll_workspaces(cancel_hypr).await;
         }
     });
 

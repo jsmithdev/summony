@@ -10,6 +10,14 @@ use serde::{Deserialize, Serialize};
 pub enum Action {
     /// Launch an application by desktop-file id (resolved via `gio::AppInfo`).
     LaunchApp(String),
+    /// Launch a specific one of an application's `Actions=` entries (e.g.
+    /// "New Window") by running its `Exec[act]` command. `app` and
+    /// `action_id` identify the entry for logging.
+    LaunchAppAction {
+        app: String,
+        action_id: String,
+        command: String,
+    },
     /// Open a file with the default handler.
     OpenFile(PathBuf),
     /// Copy text to the clipboard (calculator results, clipboard history).
@@ -39,6 +47,18 @@ pub struct Item {
     pub score: f64,
     /// Provider that produced the item.
     pub provider: String,
+    /// Secondary actions offered in the item's context menu (right-click),
+    /// e.g. an app's `Actions=` entries. Empty for most items.
+    pub extra_actions: Vec<ItemAction>,
+}
+
+/// A secondary action offered in an item's context menu (right-click).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemAction {
+    /// Menu label (e.g. "New Window").
+    pub label: String,
+    /// What activating the entry does.
+    pub action: Action,
 }
 
 impl Item {
@@ -52,6 +72,7 @@ impl Item {
             action,
             score: 0.0,
             provider: String::new(),
+            extra_actions: Vec::new(),
         }
     }
 }

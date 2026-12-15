@@ -533,10 +533,12 @@ impl Provider for FilesProvider {
         cancel: CancellationToken,
     ) -> BoxFuture<'a, Vec<Item>> {
         Box::pin(async move {
+            // File search is routed via the `/` prefix (C9); bare queries
+            // are app search and must not surface files.
+            if query.target.as_deref() != Some(ID) {
+                return Vec::new();
+            }
             if query.is_empty() {
-                if query.target.as_deref() != Some(ID) {
-                    return Vec::new();
-                }
                 if self.search_tool.is_some() {
                     self.ensure_fallback_index(cancel.clone()).await;
                 }
@@ -765,7 +767,7 @@ mod tests {
         let provider = provider(root, 10, &[]);
         let cancel = CancellationToken::new();
 
-        let by_name = provider.search(&query("beta"), cancel.clone()).block_on();
+        let by_name = provider.search(&query("/beta"), cancel.clone()).block_on();
         assert_eq!(by_name.len(), 1);
         assert_eq!(by_name[0].title, "beta.txt");
         let expected = root.join("sub").join("beta.txt");
@@ -780,18 +782,36 @@ mod tests {
         );
 
         let by_path = provider
-            .search(&query("sub deep"), cancel.clone())
+            .search(&query("/sub deep"), cancel.clone())
             .block_on();
         assert_eq!(by_path.len(), 1);
         assert_eq!(by_path[0].title, "gamma.txt");
 
         assert!(
             provider
-                .search(&query("zzzz"), cancel.clone())
+                .search(&query("/zzzz"), cancel.clone())
                 .block_on()
                 .is_empty()
         );
         assert!(provider.search(&query(""), cancel).block_on().is_empty());
+    }
+
+    #[test]
+    fn unprefixed_queries_do_not_list_files() {
+        let dir = tempfile::tempdir().unwrap();
+        make_tree(dir.path());
+        let provider = provider(dir.path(), 10, &[]);
+        let cancel = CancellationToken::new();
+
+        // Bare text is app search; the files provider stays silent.
+        assert!(
+            provider
+                .search(&query("alpha"), cancel.clone())
+                .block_on()
+                .is_empty()
+        );
+        // A bare `/` (empty text, routed to files) still lists files.
+        assert!(!provider.search(&query("/"), cancel).block_on().is_empty());
     }
 
     #[test]

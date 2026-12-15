@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use gtk4::gdk;
 use gtk4::prelude::*;
-use modron::{EngineEvent, Item};
+use modron::{Action, EngineEvent, Item};
 use tracing::{debug, info, warn};
 
 use crate::config::{ConfigStore, Sidebar as SidebarSide};
@@ -57,9 +57,9 @@ pub struct UiController {
     /// 12 h (AM/PM) clock, mirrored from the config so the 1 s tick can
     /// read it without cloning the whole config.
     clock_12h: bool,
-    /// Hyprland's focused workspace (desktop number in the top-bar
-    /// circle); `None` until the first poll succeeds.
-    workspace: Option<i32>,
+    /// Hyprland's workspaces (in-use numbers + focus) for the top-bar
+    /// row; empty until the first poll succeeds.
+    workspaces: Vec<crate::hyprland::Workspace>,
     /// The current main-area view (resting state).
     view: View,
     /// Monotonic id of the pending close animation; each `show()` or
@@ -111,7 +111,7 @@ impl UiController {
             has_widgets,
             sidebar_open: false,
             clock_12h: cfg.clock_12h,
-            workspace: None,
+            workspaces: Vec::new(),
             view: View::Apps,
             close_id: 0,
         }
@@ -122,15 +122,15 @@ impl UiController {
         self.clock_12h
     }
 
-    /// Update the desktop circle from the Hyprland poller; no-op when the
-    /// workspace is unchanged (the poller fires every ~750 ms).
-    pub(crate) fn set_workspace(&mut self, id: i32) {
-        if self.workspace == Some(id) {
+    /// Update the workspace row from the Hyprland poller; no-op when the
+    /// list is unchanged (the poller fires every ~750 ms).
+    pub(crate) fn set_workspaces(&mut self, workspaces: Vec<crate::hyprland::Workspace>) {
+        if self.workspaces == workspaces {
             return;
         }
-        self.workspace = Some(id);
+        self.workspaces = workspaces;
         if let Some(layout) = self.layout.as_ref() {
-            layout.desktop_circle.set_text(&id.to_string());
+            layout.render_workspaces(&self.workspaces);
         }
     }
 
@@ -157,7 +157,7 @@ impl UiController {
         self.view = View::Apps;
         if let Some(layout) = self.layout.as_mut() {
             layout.search_entry.set_text("");
-            layout.de_name.set_text(&crate::desktop::detect());
+            layout.render_workspaces(&self.workspaces);
             // Reset the sidebar to closed for a fresh show (the window is
             // hidden, so no animation).
             layout.left_revealer.set_reveal_child(false);
@@ -401,16 +401,8 @@ impl UiController {
         }
     }
 
-    /// Toggle the sidebar from the top-bar menu button.
-    pub(super) fn toggle_sidebar(&mut self) {
-        if self.sidebar_side == SidebarSide::None || !self.has_widgets {
-            return;
-        }
-        self.sidebar_open = !self.sidebar_open;
-        self.sync_sidebar();
-    }
-
-    /// Arrow key on the menu button: open the sidebar and move focus into
+    /// Arrow key on the search entry (cursor at the dock-side edge):
+    /// open the sidebar and move focus into
     /// the first focusable panel.
     pub(super) fn open_sidebar_and_focus_dock(&mut self) {
         if self.sidebar_side == SidebarSide::None || !self.has_widgets {
@@ -433,8 +425,8 @@ impl UiController {
         }
     }
 
-    /// Arrow key inside the sidebar: close it and return focus to the menu
-    /// button.
+    /// Arrow key inside the sidebar: close it and return focus to the
+    /// search entry.
     pub(super) fn close_sidebar_and_focus_menu(&mut self) {
         if !self.sidebar_open {
             return;
@@ -442,8 +434,19 @@ impl UiController {
         self.sidebar_open = false;
         self.sync_sidebar();
         if let Some(layout) = self.layout.as_ref() {
-            layout.menu_button.grab_focus();
+            layout.search_entry.grab_focus();
+            layout.search_entry.set_position(-1);
         }
+    }
+
+    /// Activate a secondary action from a result row's right-click menu
+    /// (e.g. an app's "New Window"); closes the launcher like Enter.
+    pub(super) fn activate_action(&mut self, action: &Action) {
+        match gdk::Display::default() {
+            Some(display) => crate::actions::execute(action, &display.clipboard()),
+            None => warn!("no display — cannot execute action"),
+        }
+        self.reset_after_activation();
     }
 
     /// Ctrl+arrow view navigation: +1 → Bluetooth, -1 → search. A press
@@ -549,9 +552,6 @@ impl UiController {
             self.has_widgets = !enabled.is_empty();
             if let Some(layout) = self.layout.as_mut() {
                 layout.side_cell.set(cfg.sidebar);
-                layout
-                    .menu_button
-                    .set_visible(cfg.sidebar != SidebarSide::None && self.has_widgets);
                 let top_bar = TopBar {
                     bell: layout.bell.clone(),
                     bell_badge: layout.bell_badge.clone(),

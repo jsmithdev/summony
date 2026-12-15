@@ -139,7 +139,7 @@ impl ResultsState {
 
 fn result_priority(action: &Action) -> u8 {
     match action {
-        Action::LaunchApp(_) | Action::OpenFile(_) => 0,
+        Action::LaunchApp(_) | Action::LaunchAppAction { .. } | Action::OpenFile(_) => 0,
         Action::CopyText(_) | Action::OpenUrl(_) | Action::RunCommand(_) | Action::Custom(_) => 1,
     }
 }

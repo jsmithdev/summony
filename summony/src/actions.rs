@@ -44,22 +44,40 @@ pub fn run_command_with_shell(shell: &str, cmd: &str) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Resolve a desktop id (stored without the `.desktop` suffix, C3) to a
+/// [`gio::AppInfo`]. Gio ids include the suffix, so it is appended here.
+fn resolve_app(id: &str) -> Option<gio::AppInfo> {
+    let desktop_id = format!("{id}.desktop");
+    gio::AppInfo::all()
+        .into_iter()
+        .find(|a| a.id().as_deref() == Some(desktop_id.as_str()))
+}
+
+/// Launch an application by desktop id. Main loop thread only.
+fn launch_app(id: &str) {
+    let Some(app) = resolve_app(id) else {
+        warn!(app = %id, "unknown app");
+        return;
+    };
+    if let Err(e) = app.launch(&[], None::<&gio::AppLaunchContext>) {
+        warn!(app = %id, "failed to launch app: {e}");
+    }
+}
+
 /// Execute an item's action (C5/C6/C7/C10). `clipboard` is the GDK
 /// clipboard; main loop thread only.
 pub fn execute(action: &Action, clipboard: &gdk::Clipboard) {
     match action {
-        Action::LaunchApp(id) => {
-            // Desktop ids are stored without the `.desktop` suffix (C3).
-            let app = gio::AppInfo::all()
-                .into_iter()
-                .find(|a| a.id().as_deref() == Some(id.as_str()));
-            match app {
-                Some(app) => {
-                    if let Err(e) = app.launch(&[], None::<&gio::AppLaunchContext>) {
-                        warn!(app = %id, "failed to launch app: {e}");
-                    }
-                }
-                None => warn!(app = %id, "unknown app"),
+        Action::LaunchApp(id) => launch_app(id),
+        // The gio bindings expose no `launch_action`, so the provider
+        // resolves the `Exec[act]` command at index time and we run it.
+        Action::LaunchAppAction {
+            app,
+            action_id,
+            command,
+        } => {
+            if let Err(e) = run_command(command) {
+                warn!(app = %app, action = %action_id, "failed to run app action: {e}");
             }
         }
         Action::OpenFile(path) => {

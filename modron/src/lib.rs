@@ -32,7 +32,7 @@ pub mod providers;
 
 pub use engine::{Engine, EngineEvent};
 pub use error::EngineError;
-pub use item::{Action, Item};
+pub use item::{Action, Item, ItemAction};
 pub use provider::{BoxFuture, Provider, Speed};
 pub use providers::{
     AppsProvider, CalculatorProvider, ClipboardProvider, ClipboardSource, CommandProvider,

@@ -13,7 +13,6 @@ mod cli;
 mod clock;
 mod config;
 mod daemon;
-mod desktop;
 mod engine;
 mod error;
 mod hotkey;

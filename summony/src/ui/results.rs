@@ -1,7 +1,10 @@
 use std::path::PathBuf;
 
+use glib::subclass::prelude::*;
 use gtk4::prelude::*;
-use modron::Item;
+use modron::{Item, ItemAction};
+
+use super::later;
 
 const FALLBACK_ICON: &str = "application-x-symbolic";
 
@@ -10,6 +13,8 @@ mod row {
     use glib::subclass::prelude::*;
     use glib_macros::Properties;
     use std::cell::RefCell;
+
+    use super::ItemAction;
 
     #[derive(Properties, Default)]
     #[properties(wrapper_type = super::ResultRow)]
@@ -20,6 +25,9 @@ mod row {
         subtitle: RefCell<Option<String>>,
         #[property(get, construct_only)]
         icon: RefCell<Option<String>>,
+        /// Secondary actions for the right-click menu. Not a glib
+        /// property: `ItemAction` is not GValue-compatible.
+        pub(super) extra_actions: RefCell<Vec<ItemAction>>,
     }
 
     #[glib::derived_properties]
@@ -38,11 +46,22 @@ glib::wrapper! {
 
 impl ResultRow {
     pub(super) fn new(item: &Item) -> Self {
-        glib::Object::builder::<Self>()
+        let row = glib::Object::builder::<Self>()
             .property("title", item.title.clone())
             .property("subtitle", item.subtitle.clone())
             .property("icon", item.icon.clone())
-            .build()
+            .build();
+        row.imp()
+            .extra_actions
+            .borrow_mut()
+            .clone_from(&item.extra_actions);
+        row
+    }
+
+    /// The item's secondary actions (right-click menu); empty for most
+    /// items.
+    pub(super) fn extra_actions(&self) -> Vec<ItemAction> {
+        self.imp().extra_actions.borrow().clone()
     }
 }
 
@@ -107,6 +126,26 @@ pub(super) fn build_factory() -> gtk4::SignalListItemFactory {
         row.append(&icon);
         row.append(&text);
         item.set_child(Some(&row));
+        // Right-click: the item's secondary actions (e.g. an app's
+        // "New Window"), in a popover anchored to the row.
+        let item_weak = item.downgrade();
+        let row_weak = row.downgrade();
+        let click = gtk4::GestureClick::new();
+        click.set_button(3);
+        click.connect_released(move |_gesture, _n_press, _x, _y| {
+            let Some(list_item) = item_weak.upgrade() else {
+                return;
+            };
+            let Some(row) = list_item.item().and_downcast::<ResultRow>() else {
+                return;
+            };
+            let actions = row.extra_actions();
+            let Some(anchor) = row_weak.upgrade() else {
+                return;
+            };
+            show_actions_popover(&anchor.upcast(), actions);
+        });
+        row.add_controller(click);
     });
     factory.connect_bind(move |_factory, obj| {
         let Some(item) = obj.downcast_ref::<gtk4::ListItem>() else {
@@ -130,6 +169,44 @@ pub(super) fn build_factory() -> gtk4::SignalListItemFactory {
         }
     });
     factory
+}
+
+/// Present the item's secondary actions as a popover of flat buttons
+/// anchored to the row; clicking one activates the action and closes
+/// the launcher (like Enter).
+fn show_actions_popover(anchor: &gtk4::Widget, actions: Vec<ItemAction>) {
+    if actions.is_empty() {
+        return;
+    }
+    // GTK 4.24 popovers are parentless; anchor to the row's allocation
+    // (toplevel-window coordinates) and present.
+    let popover = gtk4::Popover::new();
+    popover.set_pointing_to(Some(&anchor.allocation()));
+    popover.set_position(gtk4::PositionType::Bottom);
+    popover.add_css_class("item-menu-popover");
+    let menu = gtk4::Box::builder()
+        .orientation(gtk4::Orientation::Vertical)
+        .build();
+    menu.add_css_class("item-menu");
+    let popover_weak = popover.downgrade();
+    for ItemAction { label, action } in actions {
+        let label_widget = gtk4::Label::new(Some(&label));
+        label_widget.set_xalign(0.0);
+        let button = gtk4::Button::builder().child(&label_widget).build();
+        button.add_css_class("flat");
+        button.set_hexpand(true);
+        let popover_weak = popover_weak.clone();
+        button.connect_clicked(move |_| {
+            if let Some(popover) = popover_weak.upgrade() {
+                popover.popdown();
+            }
+            let action = action.clone();
+            later(move |s| s.ui.activate_action(&action));
+        });
+        menu.append(&button);
+    }
+    popover.set_child(Some(&menu));
+    popover.present();
 }
 
 #[cfg(test)]

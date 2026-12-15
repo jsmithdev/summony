@@ -12,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
 use crate::fuzzy;
-use crate::item::{Action, Item};
+use crate::item::{Action, Item, ItemAction};
 use crate::provider::{BoxFuture, Provider, Speed};
 use crate::query::Query;
 use crate::usage::UsageStats;
@@ -24,6 +24,16 @@ pub const ID: &str = "apps";
 /// Maximum recursion depth inside an `applications` directory.
 const DIR_DEPTH: u32 = 4;
 
+/// A named entry in a desktop file's `Actions=` list (e.g. Chromium's
+/// "New Window" / "New Incognito Window"). `exec` is the field-code-free
+/// `Exec[act]` command; `None` means the entry cannot be launched.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct AppAction {
+    id: String,
+    name: String,
+    exec: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 struct AppEntry {
     id: String,
@@ -34,6 +44,7 @@ struct AppEntry {
     categories: Vec<String>,
     icon: Option<String>,
     exec: Option<String>,
+    actions: Vec<AppAction>,
 }
 
 /// Indexes installed applications from the XDG app dirs (C3).
@@ -128,6 +139,20 @@ impl AppsProvider {
 
     fn to_item(&self, entry: &AppEntry) -> Item {
         let subtitle = entry.generic.clone().or_else(|| entry.comment.clone());
+        let extra_actions = entry
+            .actions
+            .iter()
+            .filter_map(|a| {
+                a.exec.as_ref().map(|command| ItemAction {
+                    label: a.name.clone(),
+                    action: Action::LaunchAppAction {
+                        app: entry.id.clone(),
+                        action_id: a.id.clone(),
+                        command: command.clone(),
+                    },
+                })
+            })
+            .collect();
         Item {
             id: entry.id.clone(),
             title: entry.name.clone(),
@@ -136,6 +161,7 @@ impl AppsProvider {
             action: Action::LaunchApp(entry.id.clone()),
             score: 0.0,
             provider: ID.to_string(),
+            extra_actions,
         }
     }
 }
@@ -364,12 +390,17 @@ fn parse_desktop(path: &Path, data: &str) -> Option<AppEntry> {
         categories: Vec::new(),
         icon: None,
         exec: None,
+        actions: Vec::new(),
     };
     let mut r#type = String::new();
     let mut no_display = false;
     let mut only_show_in: Vec<String> = Vec::new();
     let mut not_show_in: Vec<String> = Vec::new();
     let mut in_entry = false;
+    // `base[variant]` keys (localized names, per-action `Name[act]`/`Exec[act]`).
+    let mut variants: std::collections::HashMap<String, std::collections::HashMap<String, String>> =
+        std::collections::HashMap::new();
+    let mut actions_list: Vec<String> = Vec::new();
 
     for line in data.lines() {
         let line = line.trim();
@@ -388,14 +419,21 @@ fn parse_desktop(path: &Path, data: &str) -> Option<AppEntry> {
         };
         let key = key.trim();
         let value = value.trim();
-        if key.contains('[') {
-            continue; // localized variants (Name[en]=…) — v1 uses the base key
+        if let Some((base, variant)) = split_key_variant(key) {
+            // Localized variants (Name[en]=…) are ignored for the base keys,
+            // but `Name[act]` labels the entries of `Actions=`.
+            variants
+                .entry(base.to_string())
+                .or_default()
+                .insert(variant.to_string(), value.to_string());
+            continue;
         }
         match key {
             "Type" => r#type = value.to_string(),
             "NoDisplay" => no_display = value.eq_ignore_ascii_case("true"),
             "OnlyShowIn" => only_show_in = split_semicolon(value),
             "NotShowIn" => not_show_in = split_semicolon(value),
+            "Actions" => actions_list = split_semicolon(value),
             "Name" | "GenericName" | "Comment" | "Keywords" | "Categories" | "Icon" | "Exec" => {
                 match key {
                     "Name" => entry.name = value.to_string(),
@@ -438,7 +476,50 @@ fn parse_desktop(path: &Path, data: &str) -> Option<AppEntry> {
     {
         return None;
     }
+    entry.actions = actions_list
+        .into_iter()
+        .map(|id| AppAction {
+            name: variants
+                .get("Name")
+                .and_then(|m| m.get(&id))
+                .cloned()
+                .unwrap_or_else(|| id.clone()),
+            exec: variants
+                .get("Exec")
+                .and_then(|m| m.get(&id))
+                .map(|exec| strip_field_codes(exec)),
+            id,
+        })
+        .collect();
     Some(entry)
+}
+
+/// Strip desktop-file `Exec` field codes (`%f`, `%U`, …) — app actions are
+/// launched without file/URI arguments.
+fn strip_field_codes(exec: &str) -> String {
+    let mut out = String::with_capacity(exec.len());
+    let mut chars = exec.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '%'
+            && matches!(
+                chars.peek(),
+                Some('f' | 'F' | 'u' | 'U' | 'd' | 'D' | 'n' | 'N' | 'c' | 'k')
+            )
+        {
+            chars.next();
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Split a desktop-file key into `(base, variant)`: `Name[en]` →
+/// `("Name", "en")`; `None` for base keys.
+fn split_key_variant(key: &str) -> Option<(&str, &str)> {
+    let (base, variant) = key.split_once('[')?;
+    let variant = variant.strip_suffix(']')?;
+    Some((base, variant))
 }
 
 /// Split a semicolon list (Keywords/Categories), trimming and dropping
@@ -491,6 +572,90 @@ Exec=test-editor %f
         assert_eq!(entry.categories, vec!["Utility", "TextEditor"]);
         assert_eq!(entry.icon.as_deref(), Some("test-editor"));
         assert_eq!(entry.exec.as_deref(), Some("test-editor %f"));
+    }
+
+    const SAMPLE_WITH_ACTIONS: &str = "\
+[Desktop Entry]
+Type=Application
+Name=Chromium
+Icon=chromium
+Exec=chromium
+Actions=new-window;new-private-window;
+Name[new-window]=New Window
+Exec[new-window]=chromium --new-window
+Name[new-private-window]=New Incognito Window
+Exec[new-private-window]=chromium --incognito
+";
+
+    #[test]
+    fn parses_desktop_actions() {
+        let path = Path::new("/usr/share/applications/chromium.desktop");
+        let entry = parse_desktop(path, SAMPLE_WITH_ACTIONS).unwrap();
+        assert_eq!(
+            entry.actions,
+            vec![
+                AppAction {
+                    id: "new-window".into(),
+                    name: "New Window".into(),
+                    exec: Some("chromium --new-window".into()),
+                },
+                AppAction {
+                    id: "new-private-window".into(),
+                    name: "New Incognito Window".into(),
+                    exec: Some("chromium --incognito".into()),
+                },
+            ]
+        );
+        // The base keys are unaffected by the per-action variants.
+        assert_eq!(entry.name, "Chromium");
+        assert_eq!(entry.exec.as_deref(), Some("chromium"));
+    }
+
+    #[test]
+    fn action_without_name_falls_back_to_id() {
+        let path = Path::new("/usr/share/applications/x.desktop");
+        let entry = parse_desktop(
+            path,
+            "[Desktop Entry]\nType=Application\nName=X\nActions=plain;\n",
+        )
+        .unwrap();
+        assert_eq!(
+            entry.actions,
+            vec![AppAction {
+                id: "plain".into(),
+                name: "plain".into(),
+                exec: None,
+            }]
+        );
+    }
+
+    #[test]
+    fn exec_field_codes_are_stripped() {
+        assert_eq!(strip_field_codes("app %f"), "app ");
+        assert_eq!(strip_field_codes("app --url %U"), "app --url ");
+        assert_eq!(strip_field_codes("app 50%"), "app 50%");
+    }
+
+    #[test]
+    fn provider_exposes_actions_as_extra_actions() {
+        let (_dir, app_dir) = temp_app_dir(&[("chromium.desktop", SAMPLE_WITH_ACTIONS)]);
+        let provider = AppsProvider::with_dirs(
+            vec![app_dir],
+            Arc::new(UsageStats::load(PathBuf::from("/nonexistent/usage.json"))),
+        );
+        let query = Query::parse("chromium", &crate::query::PrefixMap::default_walker());
+        let items = provider.search(&query, CancellationToken::new()).block_on();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].extra_actions.len(), 2);
+        assert_eq!(items[0].extra_actions[0].label, "New Window");
+        assert_eq!(
+            items[0].extra_actions[0].action,
+            Action::LaunchAppAction {
+                app: "chromium".into(),
+                action_id: "new-window".into(),
+                command: "chromium --new-window".into(),
+            }
+        );
     }
 
     #[test]
