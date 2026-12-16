@@ -132,6 +132,7 @@ pub(super) fn build_factory() -> gtk4::SignalListItemFactory {
         let row_weak = row.downgrade();
         let click = gtk4::GestureClick::new();
         click.set_button(3);
+        click.set_propagation_phase(gtk4::PropagationPhase::Capture);
         click.connect_released(move |_gesture, _n_press, _x, _y| {
             let Some(list_item) = item_weak.upgrade() else {
                 return;
@@ -174,27 +175,30 @@ pub(super) fn build_factory() -> gtk4::SignalListItemFactory {
 /// Present the item's secondary actions as a popover of flat buttons
 /// anchored to the row; clicking one activates the action and closes
 /// the launcher (like Enter).
-fn show_actions_popover(anchor: &gtk4::Widget, actions: Vec<ItemAction>) {
+pub(super) fn show_actions_popover(anchor: &gtk4::Widget, actions: Vec<ItemAction>) {
     if actions.is_empty() {
         return;
     }
-    // GTK 4.24 popovers are parentless; anchor to the row's allocation
-    // (toplevel-window coordinates) and present.
     let popover = gtk4::Popover::new();
-    popover.set_pointing_to(Some(&anchor.allocation()));
+    popover.set_has_arrow(false);
     popover.set_position(gtk4::PositionType::Bottom);
+    popover.set_parent(anchor);
     popover.add_css_class("item-menu-popover");
-    let menu = gtk4::Box::builder()
-        .orientation(gtk4::Orientation::Vertical)
-        .build();
+    let menu = gtk4::ListBox::new();
+    menu.set_selection_mode(gtk4::SelectionMode::None);
     menu.add_css_class("item-menu");
+    menu.add_css_class("boxed-list");
+    menu.set_hexpand(true);
+    menu.set_halign(gtk4::Align::Fill);
     let popover_weak = popover.downgrade();
     for ItemAction { label, action } in actions {
         let label_widget = gtk4::Label::new(Some(&label));
         label_widget.set_xalign(0.0);
+        label_widget.set_hexpand(true);
         let button = gtk4::Button::builder().child(&label_widget).build();
         button.add_css_class("flat");
         button.set_hexpand(true);
+        button.set_halign(gtk4::Align::Fill);
         let popover_weak = popover_weak.clone();
         button.connect_clicked(move |_| {
             if let Some(popover) = popover_weak.upgrade() {
@@ -206,7 +210,13 @@ fn show_actions_popover(anchor: &gtk4::Widget, actions: Vec<ItemAction>) {
         menu.append(&button);
     }
     popover.set_child(Some(&menu));
-    popover.present();
+    let popover_weak = popover.downgrade();
+    popover.connect_closed(move |_| {
+        if let Some(popover) = popover_weak.upgrade() {
+            popover.unparent();
+        }
+    });
+    popover.popup();
 }
 
 #[cfg(test)]
@@ -235,6 +245,23 @@ mod tests {
         assert_eq!(row.title(), "Plain");
         assert!(row.subtitle().is_none());
         assert!(row.icon().is_none());
+    }
+
+    #[test]
+    fn row_preserves_secondary_actions() {
+        let mut item = item("Firefox", None, None);
+        item.extra_actions.push(ItemAction {
+            label: "New Window".to_string(),
+            action: Action::LaunchAppAction {
+                app: "firefox.desktop".to_string(),
+                action_id: "new-window".to_string(),
+                command: "firefox --new-window".to_string(),
+            },
+        });
+
+        let row = ResultRow::new(&item);
+
+        assert_eq!(row.extra_actions(), item.extra_actions);
     }
 
     #[test]

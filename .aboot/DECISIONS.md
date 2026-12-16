@@ -1,6 +1,10 @@
 # Decisions
 
 <!-- One line per decision, newest first: `- YYYY-MM-DD: what was decided and why.` -->
+- 2026-12-16: App action menu surface — remove the popover arrow, background, border, and shadow so selectable action rows appear directly on the launcher surface instead of inside a nested tooltip-like bubble.
+- 2026-12-16: App action popup sizing — keep popup height content-driven, but set a 240px minimum width and make menu rows fill it so actions read as a menu rather than a text-sized tooltip.
+- 2026-12-16: View navigation — Ctrl+Left/Right cycles through Apps, Bluetooth, and Media with wraparound; GtkStack slides left for rightward navigation and right for leftward navigation to match the key direction.
+- 2026-12-16: App search relevance — desktop-name matches receive a fixed score bonus over metadata-only matches, so generic Steam mentions cannot crowd out the installed Steam app before the result cap; the default highlighted result follows re-ranking batches until the user moves the selection.
 - 2026-12-16: Hyprland 0.5x dispatch — since 0.5x `hyprctl dispatch` parses its arguments as Lua (a shorthand for `hl.dispatch(…)`), so the classic `workspace <id>` form is a Lua syntax error; `dispatch_workspace` now sends `hl.dsp.focus({ workspace = "<id>" })` (verified live against Hyprland 0.57.2, which rejected the old form and accepted this one).
 - 2026-12-16: Hyprland 0.5x workspace focus — the per-workspace `focused` field is gone from `hyprctl -j workspaces` output (the old strict parser rejected every poll, leaving the row empty); the poller now runs `hyprctl -j activeworkspace` concurrently (`tokio::join!`) and marks the matching id via `apply_focus`; `parse_workspaces` takes the parsed JSON value and no longer requires `focused`.
 - 2026-12-16: Desktop action sections — real-world `.desktop` files (chromium, brave) define `Actions=` entries as `[Desktop Action <id>]` sections with plain `Name`/`Exec` keys (plus localized variants), not the suffixed `Name[act]` form; `parse_desktop` now tracks the current action section and routes plain `Name`/`Exec` keys to it, while the suffixed form keeps working.

@@ -269,26 +269,50 @@
     color: var(--summony-accent);
 }
 
-/* Right-click menu on a result row (an app's secondary actions). The
-   popover is a separate surface, so it carries its own colors instead
-   of the window's variables. */
+/* App actions sit directly on the launcher surface, without a separate
+   tooltip-like popover bubble. */
+
 popover.item-menu-popover,
 popover.item-menu-popover.background {
-    background-color: #313244; /* Surface0 */
-    color: #cdd6f4;            /* Text */
-    border: 1px solid #45475a; /* Surface1 */
-    border-radius: 10px;
+    background-color: var(--summony-surface);
+    color: #cdd6f4;
+    border: none;
+    border-radius: 12px;
+    box-shadow: none;
+    padding: 1px;
+}
+popover.item-menu-popover > contents {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
 }
 .item-menu {
-    padding: 4px;
+    min-width: 240px;
+    padding: 0;
+}
+.item-menu.boxed-list {
+    border-radius: 12px;
+}
+.item-menu.boxed-list > row:first-child {
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
+}
+.item-menu.boxed-list > row:last-child {
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+}
+.item-menu.boxed-list > row {
+    outline-offset: -2px;
 }
 .item-menu button.flat {
-    border-radius: 6px;
+    min-height: 36px;
     padding: 4px 10px;
     background-color: transparent;
+    color: #cdd6f4;
 }
 .item-menu button.flat:hover {
-    background-color: rgba(205, 214, 244, 0.08);
+    background-color: rgba(205, 214, 244, 0.12);
 }
 
 /* Unread-notification badge on the top-bar bell. */

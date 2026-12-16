@@ -67,4 +67,17 @@ mod tests {
         assert!(score("FIREFOX", "FIREFOX").is_some());
         assert!(score("FIREFOX", "firefox").is_none());
     }
+
+    #[test]
+    fn steam_matches_title_and_description() {
+        assert!(score("steam", "Steam").is_some());
+        assert!(
+            score(
+                "steam",
+                "Application for managing and playing games on Steam",
+            )
+            .is_some()
+        );
+        assert_eq!(score("steam", "Network FileTransfer Game"), None);
+    }
 }

@@ -22,11 +22,26 @@ use super::with_state;
 const DEBOUNCE: Duration = Duration::from_millis(75);
 
 /// The main area's view: the apps search (first) or Bluetooth (second).
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum View {
     Apps,
     Bluetooth,
     Media,
+}
+
+impl View {
+    fn step(self, delta: i32) -> Self {
+        match (self, delta.signum()) {
+            (view, 0) => view,
+            (Self::Apps, 1) => Self::Bluetooth,
+            (Self::Bluetooth, 1) => Self::Media,
+            (Self::Media, 1) => Self::Apps,
+            (Self::Apps, -1) => Self::Media,
+            (Self::Bluetooth, -1) => Self::Apps,
+            (Self::Media, -1) => Self::Bluetooth,
+            _ => self,
+        }
+    }
 }
 
 struct SearchController {
@@ -358,6 +373,28 @@ impl UiController {
         self.activate_item(&item);
     }
 
+    pub(super) fn show_selected_actions(&self) {
+        if self.view != View::Apps {
+            return;
+        }
+        let Some(actions) = self
+            .search
+            .state
+            .selected_item()
+            .map(|item| item.extra_actions.clone())
+            .filter(|actions| !actions.is_empty())
+        else {
+            return;
+        };
+        let Some(layout) = self.layout.as_ref() else {
+            return;
+        };
+        if !layout.window.is_visible() {
+            return;
+        }
+        super::results::show_actions_popover(&layout.search_entry.clone().upcast(), actions);
+    }
+
     pub(super) fn activate_position(&mut self, pos: u32) {
         let Some(item) = self.search.state.items().get(pos as usize).cloned() else {
             return;
@@ -449,8 +486,7 @@ impl UiController {
         self.reset_after_activation();
     }
 
-    /// Ctrl+arrow view navigation: +1 → Bluetooth, -1 → search. A press
-    /// mid-slide simply reverses the stack's transition.
+    /// Ctrl+arrow cycles through all views, wrapping at either end.
     pub(super) fn nav_view(&mut self, delta: i32) {
         let Some(layout) = self.layout.as_ref() else {
             return;
@@ -458,29 +494,34 @@ impl UiController {
         if !layout.window.is_visible() {
             return;
         }
-        let target = match (self.view, delta > 0) {
-            (View::Apps, true) => View::Bluetooth,
-            (View::Bluetooth, true) => View::Media,
-            (View::Bluetooth, false) => View::Apps,
-            (View::Media, false) => View::Bluetooth,
-            _ => return,
-        };
+        let target = self.view.step(delta);
+        if target == self.view {
+            return;
+        }
         self.view = target;
-        self.start_view_transition(match target {
-            View::Apps => "apps",
-            View::Bluetooth => "bluetooth",
-            View::Media => "media",
-        });
+        self.start_view_transition(
+            match target {
+                View::Apps => "apps",
+                View::Bluetooth => "bluetooth",
+                View::Media => "media",
+            },
+            delta,
+        );
     }
 
     /// Switch the stack's visible child; GtkStack runs the slide on the
     /// frame clock (a transform — no per-frame re-layout). The target
     /// child is already visible during the transition, so focus moves
     /// with it now.
-    fn start_view_transition(&mut self, name: &'static str) {
+    fn start_view_transition(&mut self, name: &'static str, delta: i32) {
         let Some(layout) = self.layout.as_ref() else {
             return;
         };
+        layout.view_stack.set_transition_type(if delta > 0 {
+            gtk4::StackTransitionType::SlideLeft
+        } else {
+            gtk4::StackTransitionType::SlideRight
+        });
         layout.view_stack.set_visible_child_name(name);
         let target = match name {
             "apps" => Some(layout.search_entry.clone().upcast()),
@@ -646,7 +687,15 @@ fn search_mode(text: &str) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::search_mode;
+    use super::{View, search_mode};
+
+    #[test]
+    fn view_navigation_wraps_in_both_directions() {
+        assert_eq!(View::Apps.step(-1), View::Media);
+        assert_eq!(View::Media.step(1), View::Apps);
+        assert_eq!(View::Apps.step(1), View::Bluetooth);
+        assert_eq!(View::Media.step(-1), View::Bluetooth);
+    }
 
     #[test]
     fn search_mode_uses_existing_prefixes() {

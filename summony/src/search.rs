@@ -15,6 +15,8 @@ pub struct ResultsState {
     items: Vec<Item>,
     /// The selected item's id (D4: selection survives incremental updates).
     selected_id: Option<String>,
+    /// True after the user deliberately moves the selection.
+    selection_explicit: bool,
     /// True between [`begin_query`](Self::begin_query) and the first
     /// batch (D5: old results stay on screen until the first new batch
     /// arrives — no empty flash).
@@ -30,6 +32,7 @@ impl ResultsState {
     /// batch replaces them.
     pub fn begin_query(&mut self) {
         self.pending = true;
+        self.selection_explicit = false;
     }
 
     /// Merge a provider batch (D5: incremental updates). The first batch
@@ -39,6 +42,7 @@ impl ResultsState {
     pub fn merge_batch(&mut self, items: Vec<Item>) {
         if self.pending {
             self.items.clear();
+            self.selected_id = None;
             self.pending = false;
         }
         self.items.extend(items);
@@ -53,6 +57,7 @@ impl ResultsState {
             self.pending = false;
             self.items.clear();
             self.selected_id = None;
+            self.selection_explicit = false;
         }
     }
 
@@ -72,6 +77,7 @@ impl ResultsState {
     pub fn set_selected_position(&mut self, pos: usize) {
         if pos < self.items.len() {
             self.selected_id = Some(self.items[pos].id.clone());
+            self.selection_explicit = true;
         }
     }
 
@@ -95,6 +101,7 @@ impl ResultsState {
     pub fn clear(&mut self) {
         self.items.clear();
         self.selected_id = None;
+        self.selection_explicit = false;
         self.pending = false;
     }
 
@@ -127,12 +134,17 @@ impl ResultsState {
             self.selected_id = None;
             return;
         }
+        if !self.selection_explicit {
+            self.selected_id = Some(self.items[0].id.clone());
+            return;
+        }
         let still_there = self
             .selected_id
             .as_ref()
             .is_some_and(|id| self.items.iter().any(|i| &i.id == id));
         if !still_there {
             self.selected_id = Some(self.items[0].id.clone());
+            self.selection_explicit = false;
         }
     }
 }
@@ -179,6 +191,19 @@ mod tests {
             s.items().iter().map(|i| i.id.as_str()).collect::<Vec<_>>(),
             vec!["high", "mid", "low"]
         );
+    }
+
+    #[test]
+    fn default_selection_tracks_top_result_across_batches() {
+        let mut state = ResultsState::new();
+        state.begin_query();
+        state.merge_batch(vec![item("a", 5.0), item("b", 1.0)]);
+        assert_eq!(state.selected_item().unwrap().id, "a");
+
+        state.merge_batch(vec![item("b", 9.0)]);
+
+        assert_eq!(state.items()[0].id, "b");
+        assert_eq!(state.selected_item().unwrap().id, "b");
     }
 
     #[test]
@@ -235,6 +260,20 @@ mod tests {
         s.set_selected_position(1); // "b"
         s.begin_query();
         s.merge_batch(vec![item("x", 7.0), item("y", 2.0)]); // "b" gone
+        assert_eq!(s.selected_item().unwrap().id, "x");
+    }
+
+    #[test]
+    fn new_query_selects_top_result_even_if_old_selection_remains() {
+        let mut s = ResultsState::new();
+        s.begin_query();
+        s.merge_batch(vec![item("a", 9.0), item("b", 5.0)]);
+        s.set_selected_position(1);
+
+        s.begin_query();
+        s.merge_batch(vec![item("b", 1.0), item("x", 7.0)]);
+
+        assert_eq!(s.items()[0].id, "x");
         assert_eq!(s.selected_item().unwrap().id, "x");
     }
 

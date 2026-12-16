@@ -23,6 +23,7 @@ pub const ID: &str = "apps";
 
 /// Maximum recursion depth inside an `applications` directory.
 const DIR_DEPTH: u32 = 4;
+const NAME_MATCH_BONUS: f64 = 1_000.0;
 
 /// A named entry in a desktop file's `Actions=` list (e.g. Chromium's
 /// "New Window" / "New Incognito Window"). `exec` is the field-code-free
@@ -256,7 +257,7 @@ impl Provider for AppsProvider {
 
             let mut matcher = Matcher::default();
             let mut buf = Vec::new();
-            let mut scored: Vec<(u32, &AppEntry)> = Vec::new();
+            let mut scored: Vec<(f64, &AppEntry)> = Vec::new();
             for (i, entry) in index.iter().enumerate() {
                 if i % 128 == 0 && cancel.is_cancelled() {
                     return Vec::new();
@@ -265,8 +266,13 @@ impl Provider for AppsProvider {
                 let other = entry
                     .generic
                     .as_deref()
-                    .or(entry.comment.as_deref())
                     .and_then(|t| fuzzy::score(&mut matcher, &query.text, t, &mut buf))
+                    .or_else(|| {
+                        entry
+                            .comment
+                            .as_deref()
+                            .and_then(|t| fuzzy::score(&mut matcher, &query.text, t, &mut buf))
+                    })
                     .or_else(|| {
                         fuzzy::score(
                             &mut matcher,
@@ -284,16 +290,20 @@ impl Provider for AppsProvider {
                         )
                     })
                     .or_else(|| fuzzy::score(&mut matcher, &query.text, &entry.id, &mut buf));
-                if let Some(score) = name.or(other) {
+                if let Some((score, name_match)) = name
+                    .map(|score| (score, true))
+                    .or_else(|| other.map(|score| (score, false)))
+                {
+                    let score = f64::from(score) + if name_match { NAME_MATCH_BONUS } else { 0.0 };
                     scored.push((score, entry));
                 }
             }
-            scored.sort_by_key(|b| std::cmp::Reverse(b.0));
+            scored.sort_by(|a, b| b.0.total_cmp(&a.0));
             scored
                 .into_iter()
                 .map(|(score, entry)| {
                     let mut item = self.to_item(entry);
-                    item.score = score as f64;
+                    item.score = score;
                     item
                 })
                 .collect()
@@ -763,6 +773,38 @@ Exec=chromium --incognito
     }
 
     #[test]
+    fn title_match_ranks_above_metadata_mentions() {
+        let metadata_apps: Vec<_> = (0..12)
+            .map(|i| {
+                let filename = format!("game-{i}.desktop");
+                let contents = format!(
+                    "[Desktop Entry]\nType=Application\nName=Game {i}\nComment=Available on Steam\n"
+                );
+                (filename, contents)
+            })
+            .collect();
+        let mut files: Vec<_> = metadata_apps
+            .iter()
+            .map(|(filename, contents)| (filename.as_str(), contents.as_str()))
+            .collect();
+        files.push((
+            "steam.desktop",
+            "[Desktop Entry]\nType=Application\nName=Steam\n",
+        ));
+
+        let (_dir, app_dir) = temp_app_dir(&files);
+        let provider = AppsProvider::with_dirs(
+            vec![app_dir],
+            Arc::new(UsageStats::load(PathBuf::from("/nonexistent/usage.json"))),
+        );
+        let query = Query::parse("steam", &crate::query::PrefixMap::default_walker());
+        let items = provider.search(&query, CancellationToken::new()).block_on();
+
+        assert_eq!(items[0].title, "Steam");
+        assert!(items[0].score > items[1].score);
+    }
+
+    #[test]
     fn empty_query_lists_apps() {
         let (_dir, app_dir) = temp_app_dir(&[
             (
@@ -784,6 +826,29 @@ Exec=chromium --incognito
             items.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(),
             vec!["Alpha", "Beta"]
         );
+    }
+
+    #[test]
+    #[ignore = "manual: probes the real system index"]
+    fn probe_real_index_steam() {
+        let provider = AppsProvider::new(Arc::new(UsageStats::load(PathBuf::from(
+            "/nonexistent/usage.json",
+        ))));
+        let dirs = app_dirs();
+        eprintln!("dirs: {dirs:?}");
+        eprintln!("index len: {}", provider.len());
+        let query = Query::parse("steam", &crate::query::PrefixMap::default_walker());
+        let items = provider.search(&query, CancellationToken::new()).block_on();
+        for i in &items {
+            eprintln!("{} score={} id={}", i.title, i.score, i.id);
+        }
+        let query2 = Query::parse("bra", &crate::query::PrefixMap::default_walker());
+        let items2 = provider
+            .search(&query2, CancellationToken::new())
+            .block_on();
+        for i in &items2 {
+            eprintln!("bra: {} score={} id={}", i.title, i.score, i.id);
+        }
     }
 
     #[test]

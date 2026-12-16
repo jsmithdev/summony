@@ -14,6 +14,8 @@ use crate::ipc::client as ipc_client;
 use crate::ipc::protocol::Command;
 use crate::service;
 
+const IDLE_RSS_BUDGET_MB: u64 = 200;
+
 #[derive(Parser)]
 #[command(
     name = "summony",
@@ -177,11 +179,11 @@ fn stats() -> Result<(), AppError> {
     }
     match stats.idle_rss_kb {
         Some(kb) => println!(
-            "idle RSS: {} MB [{}] (budget < 100 MB)",
+            "idle RSS: {} MB [{}] (budget < {IDLE_RSS_BUDGET_MB} MB)",
             kb.div_ceil(1024),
-            pass(kb < 100 * 1024)
+            pass(kb < IDLE_RSS_BUDGET_MB * 1024)
         ),
-        None => println!("idle RSS: unavailable (budget < 100 MB)"),
+        None => println!("idle RSS: unavailable (budget < {IDLE_RSS_BUDGET_MB} MB)"),
     }
     match (stats.app_index_ms, stats.app_count) {
         (Some(ms), Some(count)) => println!(

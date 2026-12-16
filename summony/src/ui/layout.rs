@@ -317,7 +317,13 @@ pub(super) fn build(
         let entry_for_keys = entry.clone();
         let entry_keys = gtk4::EventControllerKey::new();
         entry_keys.set_propagation_phase(gtk4::PropagationPhase::Capture);
-        entry_keys.connect_key_pressed(move |_ctrl, keyval, _code, _state| {
+        entry_keys.connect_key_pressed(move |_ctrl, keyval, _code, state| {
+            if state.contains(gdk::ModifierType::CONTROL_MASK)
+                && matches!(keyval, gdk::Key::Return | gdk::Key::KP_Enter)
+            {
+                later(|s| s.ui.show_selected_actions());
+                return glib::Propagation::Stop;
+            }
             let toward = match side.get() {
                 SidebarSide::Left => gdk::Key::Left,
                 SidebarSide::Right => gdk::Key::Right,

@@ -6,10 +6,9 @@
   - if `.aboot/REQUIREMENTS.md` and/or `.aboot/BACKLOG.md` is mentioned in the request and not `.aboot/BOARD.md` → planning: refine the planning docs; do not modify `.aboot/BOARD.md` 
   - if only `.aboot/BOARD.md` is mentioned in the request: work the board per the rules below.
   - Both kinds → ask which mode the session is in before touching `.aboot/BOARD.md`.
-- Workflow docs live in `.aboot/` (`REQUIREMENTS.md`, `BACKLOG.md`, `BOARD.md`, `DECISIONS.md`, `PROJECT.md`, `SESSIONS.md`); this file is the entry point.
 - Maintain `.aboot/BOARD.md` as a checkbox list of remaining tasks.
-- After completing each item, check it off in `.aboot/BOARD.md`.
-- Any non-obvious decision is recorded in `.aboot/DECISIONS.md`.
+- one agent should work on one item at a time, in order, and check it off in `.aboot/BOARD.md` prior to working another item.
+- Any non-obvious decisions should be recorded in `.aboot/DECISIONS.md`.
 
 ## Project Facts
 - Name: summony
