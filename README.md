@@ -8,25 +8,33 @@ An all-in-one launcher for Linux — Wayland-first, Hyprland first-class.
 
 ## Why
 
-Launching a fresh process for every hotkey press feels slow. summony keeps a
-GTK4 window realized but hidden in a persistent **daemon**; a lightweight
-**client** tells it to show. The warm window appears in milliseconds, with no
-visible startup cost. Targets: under 50 ms to show and under 200 MB idle RAM;
+This aims to combine the best from desktop bars, launchers, settings - everything you need for a graphical desktop OS.
+
+Targets under 50 ms to show everything you need all inside 200 MB idle RAM;
+
 check with `summony stats`.
+
+```
+❯ summony stats
+warm show: 1 ms [PASS] (budget < 50 ms)
+idle RSS: 171 MB [PASS] (budget < 200 MB)
+app index: 16 ms, 112 apps [PASS] (budget < 1000 ms)
+```
 
 ## What you get
 
-- **Fuzzy search** across installed apps, indexed files, a calculator, your
-  clipboard, web search, and shell commands — results stream in as each
-  source finishes, so one slow source never blocks the rest.
+- **Fuzzy search** across installed apps, indexed files, a calculator, your clipboard, web search, and shell commands — results stream in as each source finishes, so one slow source never blocks the rest.
 - **Query prefixes** (Walker-style) to steer a query to one source:
   `=` calculator · `/` files · `:` clipboard · `!` command · `@` web search.
-- **Sidebar widgets**: Wi-Fi, Bluetooth, media (MPRIS), and notifications,
-  docked left or right.
+- **Widgets/Views**: Bluetooth, media (MPRIS), notifications, and more to come (Wi-Fi, etc) with easy keyboard navigation.
 - **GTK CSS theming** from `~/.config/summony/style.css`, hot-reloaded.
+- **Speed**: a Rust-backed GTK4 window realized but hidden in a persistent **daemon**; a lightweight **client** tells it to show. The warm window appears in milliseconds, with no
+visible startup cost. 
 - A single Rust binary: daemon and client in one.
 
 ## Install
+
+> The mission of the project is to be able to install Arch+Hyprland via a usb drive per usual -- then only need to install summony. Once that's ready it will be on the AUR
 
 Install the native build dependencies for your distribution:
 
