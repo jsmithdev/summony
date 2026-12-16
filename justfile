@@ -94,8 +94,20 @@ clear:
 	sleep 1
 	kill -9 $(pidof summony) || true
 
-install:
-	sudo pacman -S --needed base-devel pkgconf gtk4 libadwaita gtk4-layer-shell
+# Check build dependencies; sudo pacman only runs when something is missing.
+deps:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	# `pacman -Q` (v6+) resolves groups, so base-devel is checked like the rest.
+	missing=()
+	for pkg in base-devel pkgconf gtk4 libadwaita gtk4-layer-shell; do
+		pacman -Q "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+	done
+	if [ "${#missing[@]}" -gt 0 ]; then
+		sudo pacman -S --needed "${missing[@]}"
+	fi
+
+install: deps
 	cargo build --release --locked --package summony
 	install -Dm755 target/release/summony "$HOME/.local/bin/summony"
 	summony --gapplication-service
