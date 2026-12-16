@@ -2,7 +2,7 @@
 
 ## NOW
 
-- [ ] arrow nav hints to move below and align center of bottom left of settings icon
+- [ ] arrow nav hints to move below other hints, should align center of very bottom, to the left of settings icon
 
 - [ ] build list of deps and get ready to be put on AUR 
 
