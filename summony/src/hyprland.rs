@@ -42,44 +42,69 @@ pub async fn poll_workspaces(cancel: CancellationToken) {
     }
 }
 
-/// Switch to workspace `id` (`hyprctl dispatch workspace <id>`).
-/// Non-blocking; called from the GTK main loop.
+/// Switch to workspace `id`. Hyprland ≥ 0.5x parses `hyprctl dispatch`
+/// arguments as Lua (a shorthand for `hl.dispatch(…)`), so the classic
+/// `workspace <id>` syntax is a Lua syntax error; `hl.dsp.focus` is the
+/// current API. Non-blocking; called from the GTK main loop.
 pub fn dispatch_workspace(id: i32) {
+    let cmd = format!(r#"hl.dsp.focus({{ workspace = "{id}" }})"#);
     if let Err(e) = std::process::Command::new("hyprctl")
-        .args(["dispatch", "workspace", &id.to_string()])
+        .args(["dispatch", &cmd])
         .spawn()
     {
         tracing::warn!("failed to dispatch to workspace {id}: {e}");
     }
 }
 
-/// All regular workspaces (id > 0, sorted by id), from
-/// `hyprctl -j workspaces`.
+/// All regular workspaces (id > 0, sorted by id) with the focused one
+/// marked, from `hyprctl -j workspaces` + `hyprctl -j activeworkspace`.
 async fn workspaces() -> Option<Vec<Workspace>> {
-    let out = Command::new("hyprctl")
-        .args(["-j", "workspaces"])
-        .output()
-        .await
-        .ok()?;
+    let (ws_json, active_json) = tokio::join!(
+        hyprctl_json(&["-j", "workspaces"]),
+        hyprctl_json(&["-j", "activeworkspace"]),
+    );
+    let ws_json = ws_json?;
+    let mut out = parse_workspaces(&ws_json)?;
+    // Hyprland 0.5x dropped the per-workspace `focused` field; the
+    // focused workspace is reported by `activeworkspace`.
+    if let Some(active) = active_json
+        && let Some(id) = active.get("id").and_then(|v| v.as_i64())
+    {
+        apply_focus(&mut out, id as i32);
+    }
+    Some(out)
+}
+
+/// Run `hyprctl <args>` and parse the JSON output.
+async fn hyprctl_json(args: &[&str]) -> Option<serde_json::Value> {
+    let out = Command::new("hyprctl").args(args).output().await.ok()?;
     if !out.status.success() {
         return None;
     }
-    parse_workspaces(&String::from_utf8_lossy(&out.stdout))
+    serde_json::from_slice(&out.stdout).ok()
+}
+
+/// Mark the workspace with `active_id` as focused.
+fn apply_focus(ws: &mut [Workspace], active_id: i32) {
+    for w in ws.iter_mut() {
+        w.focused = w.id == active_id;
+    }
 }
 
 /// Parse `hyprctl -j workspaces` output; special workspaces (negative
-/// ids) are dropped. An entry missing a required field makes the whole
-/// response unparseable (`None`), so a malformed poll keeps the
-/// previous row instead of rendering a partial one.
-fn parse_workspaces(json: &str) -> Option<Vec<Workspace>> {
-    let raw: Vec<serde_json::Value> = serde_json::from_str(json).ok()?;
+/// ids) are dropped. Hyprland 0.5x no longer reports `focused` per
+/// workspace (see `apply_focus`). An entry missing a required field
+/// makes the whole response unparseable (`None`), so a malformed poll
+/// keeps the previous row instead of rendering a partial one.
+fn parse_workspaces(raw: &serde_json::Value) -> Option<Vec<Workspace>> {
+    let raw = raw.as_array()?;
     let out: Vec<Workspace> = raw
         .iter()
         .map(|w| {
             Some(Workspace {
                 id: w.get("id")?.as_i64()? as i32,
                 windows: w.get("windows")?.as_i64()? as i32,
-                focused: w.get("focused")?.as_bool()?,
+                focused: false,
             })
         })
         .collect::<Option<Vec<_>>>()?;
@@ -107,12 +132,14 @@ mod tests {
         // the test harness; the JSON shape it parses is pinned here
         // against a sample of the real output (including a special
         // workspace, which must be dropped).
+        // Hyprland 0.5x shape: no per-workspace `focused` field.
         let sample = r#"[
-            {"id": 1, "name": "1", "windows": 2, "focused": false},
-            {"id": 2, "name": "2", "windows": 0, "focused": true},
-            {"id": -1, "name": "special", "windows": 0, "focused": false}
+            {"id": 1, "name": "1", "windows": 2},
+            {"id": 2, "name": "2", "windows": 0},
+            {"id": -1, "name": "special", "windows": 0}
         ]"#;
-        let ws = parse_workspaces(sample).unwrap();
+        let raw: serde_json::Value = serde_json::from_str(sample).unwrap();
+        let ws = parse_workspaces(&raw).unwrap();
         assert_eq!(
             ws,
             vec![
@@ -124,15 +151,38 @@ mod tests {
                 Workspace {
                     id: 2,
                     windows: 0,
-                    focused: true
+                    focused: false
                 }
             ]
         );
     }
 
     #[test]
+    fn apply_focus_marks_only_the_active_workspace() {
+        let mut ws = vec![
+            Workspace {
+                id: 1,
+                windows: 2,
+                focused: false,
+            },
+            Workspace {
+                id: 2,
+                windows: 0,
+                focused: false,
+            },
+        ];
+        apply_focus(&mut ws, 2);
+        assert!(!ws[0].focused);
+        assert!(ws[1].focused);
+    }
+
+    #[test]
     fn parse_workspaces_rejects_garbage() {
-        assert!(parse_workspaces("not json").is_none());
-        assert!(parse_workspaces("[{\"id\": 1}]").is_none());
+        // Non-array JSON (invalid `hyprctl` output).
+        let scalar: serde_json::Value = serde_json::json!(42);
+        assert!(parse_workspaces(&scalar).is_none());
+        // An entry missing a required field.
+        let partial: serde_json::Value = serde_json::json!([{"id": 1}]);
+        assert!(parse_workspaces(&partial).is_none());
     }
 }

@@ -10,7 +10,7 @@
 
 ## NEXT
 
-- [ ] live GUI check (needs a desktop session): launching an app from search (e.g. `chromium`) actually opens it
+- [x] live GUI check (needs a desktop session): launching an app from search (e.g. `chromium`) actually opens it
 - [ ] live GUI check (needs a desktop session): right-click an app row (e.g. Chromium) → action popover with `New Window` / `New Incognito Window`; confirm the popover anchors correctly on the layer-shell window
 - [ ] live GUI check (needs a desktop session): top bar workspace row — non-colored numbers per in-use workspace plus one empty slot, click switches to that workspace, horizontal scroll when crowded; sidebar arrow-key nav from the search entry (cursor at dock-side edge)
 

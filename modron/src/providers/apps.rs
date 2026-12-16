@@ -397,6 +397,8 @@ fn parse_desktop(path: &Path, data: &str) -> Option<AppEntry> {
     let mut only_show_in: Vec<String> = Vec::new();
     let mut not_show_in: Vec<String> = Vec::new();
     let mut in_entry = false;
+    // The id of the `[Desktop Action <id>]` section we are inside, if any.
+    let mut action: Option<String> = None;
     // `base[variant]` keys (localized names, per-action `Name[act]`/`Exec[act]`).
     let mut variants: std::collections::HashMap<String, std::collections::HashMap<String, String>> =
         std::collections::HashMap::new();
@@ -409,9 +411,13 @@ fn parse_desktop(path: &Path, data: &str) -> Option<AppEntry> {
         }
         if line.starts_with('[') {
             in_entry = line == "[Desktop Entry]";
+            action = line
+                .strip_prefix("[Desktop Action ")
+                .and_then(|s| s.strip_suffix(']'))
+                .map(str::to_string);
             continue;
         }
-        if !in_entry || !line.contains('=') {
+        if !line.contains('=') {
             continue;
         }
         let Some((key, value)) = line.split_once('=') else {
@@ -419,6 +425,21 @@ fn parse_desktop(path: &Path, data: &str) -> Option<AppEntry> {
         };
         let key = key.trim();
         let value = value.trim();
+        if let Some(act) = action.as_deref() {
+            // Inside a `[Desktop Action <id>]` section the plain keys
+            // belong to that action (the form chromium/brave ship);
+            // localized variants (Name[de]=…) are ignored.
+            if key == "Name" || key == "Exec" {
+                variants
+                    .entry(key.to_string())
+                    .or_default()
+                    .insert(act.to_string(), value.to_string());
+            }
+            continue;
+        }
+        if !in_entry {
+            continue;
+        }
         if let Some((base, variant)) = split_key_variant(key) {
             // Localized variants (Name[en]=…) are ignored for the base keys,
             // but `Name[act]` labels the entries of `Actions=`.
@@ -574,6 +595,9 @@ Exec=test-editor %f
         assert_eq!(entry.exec.as_deref(), Some("test-editor %f"));
     }
 
+    // Mirrors the real chromium.desktop: actions in `[Desktop Action
+    // <id>]` sections with plain keys (plus localized variants, which
+    // must be ignored).
     const SAMPLE_WITH_ACTIONS: &str = "\
 [Desktop Entry]
 Type=Application
@@ -581,10 +605,15 @@ Name=Chromium
 Icon=chromium
 Exec=chromium
 Actions=new-window;new-private-window;
-Name[new-window]=New Window
-Exec[new-window]=chromium --new-window
-Name[new-private-window]=New Incognito Window
-Exec[new-private-window]=chromium --incognito
+
+[Desktop Action new-window]
+Name=New Window
+Name[de]=Neues Fenster
+Exec=chromium
+
+[Desktop Action new-private-window]
+Name=New Incognito Window
+Exec=chromium --incognito
 ";
 
     #[test]
@@ -597,7 +626,7 @@ Exec[new-private-window]=chromium --incognito
                 AppAction {
                     id: "new-window".into(),
                     name: "New Window".into(),
-                    exec: Some("chromium --new-window".into()),
+                    exec: Some("chromium".into()),
                 },
                 AppAction {
                     id: "new-private-window".into(),
@@ -606,9 +635,29 @@ Exec[new-private-window]=chromium --incognito
                 },
             ]
         );
-        // The base keys are unaffected by the per-action variants.
+        // The base keys are unaffected by the action sections.
         assert_eq!(entry.name, "Chromium");
         assert_eq!(entry.exec.as_deref(), Some("chromium"));
+    }
+
+    #[test]
+    fn suffixed_action_keys_are_parsed() {
+        // The alternate spec form: `Name[act]`/`Exec[act]` keys in the
+        // main section.
+        let path = Path::new("/usr/share/applications/x.desktop");
+        let entry = parse_desktop(
+            path,
+            "[Desktop Entry]\nType=Application\nName=X\nExec=x\nActions=a;\nName[a]=Do A\nExec[a]=x --a\n",
+        )
+        .unwrap();
+        assert_eq!(
+            entry.actions,
+            vec![AppAction {
+                id: "a".into(),
+                name: "Do A".into(),
+                exec: Some("x --a".into()),
+            }]
+        );
     }
 
     #[test]
@@ -653,7 +702,7 @@ Exec[new-private-window]=chromium --incognito
             Action::LaunchAppAction {
                 app: "chromium".into(),
                 action_id: "new-window".into(),
-                command: "chromium --new-window".into(),
+                command: "chromium".into(),
             }
         );
     }
