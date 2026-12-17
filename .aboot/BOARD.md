@@ -4,7 +4,7 @@
 
 - [x] bottom bar, move arrow nav hints below other hints, should align center of very bottom / to the left of settings icon
 
-- [ ] make a list of src files that are over 150 lines which can be a 2 column file with filepath and number of lines ordered by number of lines (highest first)
+- [x] make a list of src files that are over 150 lines which can be a 2 column file with filepath and number of lines ordered by number of lines (highest first) — see `.aboot/LONG_FILES.md`
 
 - [ ] like bluetooth, we should make a view to support wifi
 
