@@ -6,7 +6,7 @@
 
 - [x] make a list of src files that are over 150 lines which can be a 2 column file with filepath and number of lines ordered by number of lines (highest first) — see `.aboot/LONG_FILES.md`
 
-- [ ] like bluetooth, we should make a view to support wifi
+- [x] like bluetooth, we should make a view to support wifi
 
 ## NEXT
 

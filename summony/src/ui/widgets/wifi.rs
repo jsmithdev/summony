@@ -149,6 +149,7 @@ enum Action {
 
 pub struct WifiWidget {
     inner: Arc<WifiInner>,
+    main_view: bool,
 }
 
 struct WifiInner {
@@ -161,6 +162,14 @@ struct WifiInner {
 
 impl WifiWidget {
     pub fn new() -> Self {
+        Self::with_main_view(false)
+    }
+
+    pub fn main_view() -> Self {
+        Self::with_main_view(true)
+    }
+
+    fn with_main_view(main_view: bool) -> Self {
         let (actions, actions_rx) = mpsc::unbounded_channel();
         Self {
             inner: Arc::new(WifiInner {
@@ -169,6 +178,7 @@ impl WifiWidget {
                 actions_rx: Mutex::new(Some(actions_rx)),
                 snapshot: RwLock::new(Snapshot::default()),
             }),
+            main_view,
         }
     }
 }
@@ -188,6 +198,15 @@ impl Widget for WifiWidget {
             .spacing(4)
             .build();
         content.add_css_class("widget-content");
+        content.add_css_class("wifi-content");
+
+        // Title (main view only; the sidebar expander provides its own).
+        let title = gtk4::Label::new(Some("Wi-Fi"));
+        title.add_css_class("wifi-title");
+        title.set_xalign(0.0);
+        title.set_hexpand(true);
+        title.set_visible(self.main_view);
+        content.append(&title);
 
         // Radio row: a switch whose state is driven by the snapshot
         // (the handler only forwards intent, avoiding a feedback loop).
@@ -212,6 +231,9 @@ impl Widget for WifiWidget {
         let scroll = gtk4::ScrolledWindow::new();
         scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
         scroll.set_max_content_height(160);
+        // `vexpand` lets the list fill the main Wi-Fi view; `max_content_height`
+        // only caps the natural request, so the sidebar stays compact at 160px.
+        scroll.set_vexpand(true);
         scroll.set_child(Some(&list));
         content.append(&scroll);
 

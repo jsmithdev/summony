@@ -116,6 +116,13 @@ pub fn media_widget() -> Arc<dyn Widget> {
     Arc::new(media::MediaWidget::main_view())
 }
 
+/// Create a fresh Wi-Fi widget for the main view, independent of the
+/// sidebar's widget set (two instances may poll NM concurrently; the poll
+/// is read-only until the user acts).
+pub fn wifi_widget() -> Arc<dyn Widget> {
+    Arc::new(wifi::WifiWidget::main_view())
+}
+
 /// Resolve the configured widget ids against the registry: unknown ids
 /// are dropped (logged), duplicates collapsed, config order preserved.
 pub fn resolve_widgets(enabled: &[String]) -> Vec<&'static str> {

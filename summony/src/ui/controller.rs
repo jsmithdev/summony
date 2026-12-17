@@ -21,11 +21,13 @@ use super::with_state;
 
 const DEBOUNCE: Duration = Duration::from_millis(75);
 
-/// The main area's view: the apps search (first) or Bluetooth (second).
+/// The main area's view: the apps search (first), then Bluetooth, Wi-Fi,
+/// and Media, cycling with wraparound.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum View {
     Apps,
     Bluetooth,
+    Wifi,
     Media,
 }
 
@@ -34,11 +36,13 @@ impl View {
         match (self, delta.signum()) {
             (view, 0) => view,
             (Self::Apps, 1) => Self::Bluetooth,
-            (Self::Bluetooth, 1) => Self::Media,
+            (Self::Bluetooth, 1) => Self::Wifi,
+            (Self::Wifi, 1) => Self::Media,
             (Self::Media, 1) => Self::Apps,
             (Self::Apps, -1) => Self::Media,
             (Self::Bluetooth, -1) => Self::Apps,
-            (Self::Media, -1) => Self::Bluetooth,
+            (Self::Wifi, -1) => Self::Bluetooth,
+            (Self::Media, -1) => Self::Wifi,
             _ => self,
         }
     }
@@ -255,6 +259,7 @@ impl UiController {
             layout.clock_source.remove();
             layout.bt.stop();
             layout.media.stop();
+            layout.wifi.stop();
             layout.window.destroy();
             // The scrim is a separate window — destroy it too, or a close
             // while it is up would leave the darkening on the desktop.
@@ -504,6 +509,7 @@ impl UiController {
             match target {
                 View::Apps => "apps",
                 View::Bluetooth => "bluetooth",
+                View::Wifi => "wifi",
                 View::Media => "media",
             },
             delta,
@@ -536,6 +542,7 @@ impl UiController {
         let target = match name {
             "apps" => Some(layout.search_entry.clone().upcast()),
             "bluetooth" => first_focusable(&layout.bt_col.clone().upcast()),
+            "wifi" => first_focusable(&layout.wifi_col.clone().upcast()),
             "media" => first_focusable(&layout.media_col.clone().upcast()),
             _ => None,
         };
@@ -701,10 +708,14 @@ mod tests {
 
     #[test]
     fn view_navigation_wraps_in_both_directions() {
-        assert_eq!(View::Apps.step(-1), View::Media);
-        assert_eq!(View::Media.step(1), View::Apps);
         assert_eq!(View::Apps.step(1), View::Bluetooth);
-        assert_eq!(View::Media.step(-1), View::Bluetooth);
+        assert_eq!(View::Bluetooth.step(1), View::Wifi);
+        assert_eq!(View::Wifi.step(1), View::Media);
+        assert_eq!(View::Media.step(1), View::Apps);
+        assert_eq!(View::Apps.step(-1), View::Media);
+        assert_eq!(View::Media.step(-1), View::Wifi);
+        assert_eq!(View::Wifi.step(-1), View::Bluetooth);
+        assert_eq!(View::Bluetooth.step(-1), View::Apps);
     }
 
     #[test]

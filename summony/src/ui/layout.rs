@@ -16,6 +16,7 @@ use super::later;
 use super::results::{ResultRow, build_factory};
 use super::widgets::{
     Sidebar, TopBar, Widget, WidgetHost, bluetooth_widget, media_widget, resolve_widgets,
+    wifi_widget,
 };
 use crate::config::{Config, Sidebar as SidebarSide};
 
@@ -108,6 +109,10 @@ pub(super) struct Layout {
     pub(super) media_col: gtk4::Box,
     /// The main view's media widget, independent from the sidebar instance.
     pub(super) media: Arc<dyn Widget>,
+    /// Wi-Fi view column (stack child "wifi").
+    pub(super) wifi_col: gtk4::Box,
+    /// The main view's Wi-Fi widget, independent from the sidebar instance.
+    pub(super) wifi: Arc<dyn Widget>,
 }
 
 pub(super) fn build(
@@ -178,12 +183,17 @@ pub(super) fn build(
     let media_content = media.build(main_host, &top_bar_refs);
     let media_col = build_media_col(&media_content);
     media.start(runtime.clone());
+    let wifi = wifi_widget();
+    let wifi_content = wifi.build(main_host, &top_bar_refs);
+    let wifi_col = build_wifi_col(&wifi_content);
+    wifi.start(runtime.clone());
     let view_stack = gtk4::Stack::builder().build();
     view_stack.set_transition_type(gtk4::StackTransitionType::SlideLeft);
     view_stack.set_transition_duration(VIEW_TRANSITION_MS);
     view_stack.add_named(&main_col, Some("apps"));
     view_stack.add_named(&bt_col, Some("bluetooth"));
     view_stack.add_named(&media_col, Some("media"));
+    view_stack.add_named(&wifi_col, Some("wifi"));
     view_stack.set_hexpand(true);
     view_stack.set_vexpand(true);
 
@@ -426,6 +436,8 @@ pub(super) fn build(
         bt,
         media_col,
         media,
+        wifi_col,
+        wifi,
     }
 }
 
@@ -640,7 +652,7 @@ fn build_bt_col(content: &gtk4::Widget) -> gtk4::Box {
     mode.set_xalign(0.0);
     mode.update_property(&[Property::Label("Search mode")]);
     let hints = gtk4::Label::builder()
-        .label("ctrl+← back to search")
+        .label("ctrl+← back to search · ctrl+→ wifi")
         .build();
     hints.add_css_class("dim-label");
     hints.update_property(&[Property::Label("Keyboard shortcuts")]);
@@ -667,7 +679,34 @@ fn build_media_col(content: &gtk4::Widget) -> gtk4::Box {
     mode.set_xalign(0.0);
     mode.update_property(&[Property::Label("Search mode")]);
     let hints = gtk4::Label::builder()
-        .label("ctrl+← back · ctrl+→ bluetooth")
+        .label("ctrl+← wifi · ctrl+→ back to search")
+        .build();
+    hints.add_css_class("dim-label");
+    hints.update_property(&[Property::Label("Keyboard shortcuts")]);
+    footer.set_start_widget(Some(&mode));
+    footer.set_center_widget(Some(&hints));
+    col.append(&footer);
+    col
+}
+
+/// The Wi-Fi view column.
+fn build_wifi_col(content: &gtk4::Widget) -> gtk4::Box {
+    let col = gtk4::Box::builder()
+        .orientation(gtk4::Orientation::Vertical)
+        .spacing(12)
+        .build();
+    col.set_hexpand(true);
+    col.set_vexpand(true);
+    content.set_vexpand(true);
+    col.append(content);
+    let footer = gtk4::CenterBox::builder().build();
+    footer.add_css_class("key-hints");
+    let mode = gtk4::Label::builder().label("Wi-Fi").build();
+    mode.add_css_class("dim-label");
+    mode.set_xalign(0.0);
+    mode.update_property(&[Property::Label("Search mode")]);
+    let hints = gtk4::Label::builder()
+        .label("ctrl+← bluetooth · ctrl+→ media")
         .build();
     hints.add_css_class("dim-label");
     hints.update_property(&[Property::Label("Keyboard shortcuts")]);
@@ -754,7 +793,7 @@ fn build_footer() -> (gtk4::CenterBox, gtk4::Label) {
     mode.set_xalign(0.0);
     mode.update_property(&[Property::Label("Search mode")]);
     let hints = gtk4::Label::builder()
-        .label("↵ select · ctrl+→ bluetooth/media · esc close")
+        .label("↵ select · ctrl+→ bluetooth/wifi/media · esc close")
         .build();
     hints.add_css_class("dim-label");
     hints.update_property(&[Property::Label("Keyboard shortcuts")]);
