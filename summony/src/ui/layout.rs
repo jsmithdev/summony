@@ -85,6 +85,10 @@ pub(super) struct Layout {
     pub(super) clock_12h_radio: gtk4::CheckButton,
     pub(super) clock_24h_radio: gtk4::CheckButton,
     pub(super) mode_label: gtk4::Label,
+    /// Arrow-nav hint centered in the bottom bar, to the left of the
+    /// settings gear; shown only in the search view (↑↓ moves the
+    /// results selection there).
+    pub(super) nav_hint: gtk4::Label,
     pub(super) left_dock: gtk4::Box,
     pub(super) right_dock: gtk4::Box,
     pub(super) left_revealer: gtk4::Revealer,
@@ -195,9 +199,14 @@ pub(super) fn build(
     middle_overlay.add_overlay(&settings_revealer);
     root.append(&middle_overlay);
 
-    // Bottom bar: the settings gear in the bottom-right corner.
+    // Bottom bar: the arrow-nav hint centered, the settings gear in the
+    // bottom-right corner.
     let bottom_bar = gtk4::CenterBox::builder().build();
     bottom_bar.add_css_class("bottom-bar");
+    let nav_hint = gtk4::Label::builder().label("↑↓ navigate").build();
+    nav_hint.add_css_class("dim-label");
+    nav_hint.update_property(&[Property::Label("Keyboard shortcuts")]);
+    bottom_bar.set_center_widget(Some(&nav_hint));
     let settings_gear = gtk4::Button::builder().build();
     settings_gear.add_css_class("settings-gear");
     settings_gear.set_icon_name("emblem-system-symbolic");
@@ -406,6 +415,7 @@ pub(super) fn build(
         clock_12h_radio,
         clock_24h_radio,
         mode_label,
+        nav_hint,
         left_dock,
         right_dock,
         left_revealer,
@@ -744,7 +754,7 @@ fn build_footer() -> (gtk4::CenterBox, gtk4::Label) {
     mode.set_xalign(0.0);
     mode.update_property(&[Property::Label("Search mode")]);
     let hints = gtk4::Label::builder()
-        .label("↑↓ navigate · ↵ select · ctrl+→ bluetooth/media · esc close")
+        .label("↵ select · ctrl+→ bluetooth/media · esc close")
         .build();
     hints.add_css_class("dim-label");
     hints.update_property(&[Property::Label("Keyboard shortcuts")]);

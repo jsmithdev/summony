@@ -2,9 +2,11 @@
 
 ## NOW
 
-- [ ] arrow nav hints to move below other hints, should align center of very bottom, to the left of settings icon
+- [x] bottom bar, move arrow nav hints below other hints, should align center of very bottom / to the left of settings icon
 
-- [ ] build list of deps and get ready to be put on AUR 
+- [ ] make a list of src files that are over 150 lines which can be a 2 column file with filepath and number of lines ordered by number of lines (highest first)
+
+- [ ] like bluetooth, we should make a view to support wifi
 
 ## NEXT
 

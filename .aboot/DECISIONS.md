@@ -1,6 +1,7 @@
 # Decisions
 
 <!-- One line per decision, newest first: `- YYYY-MM-DD: what was decided and why.` -->
+- 2026-12-17: Arrow-nav hint moved to the bottom bar — the `↑↓ navigate` hint left the search footer (which now reads `↵ select · ctrl+→ bluetooth/media · esc close`) and is centered in the bottom `CenterBar`, to the left of the settings gear; the bottom bar is shared by all views and ↑↓ only moves the results selection in the search view, so the controller hides the hint in the Bluetooth/Media views (`sync_nav_hint`, called on view transitions and show) instead of relabeling it.
 - 2026-12-16: App action menu surface — remove the popover arrow, background, border, and shadow so selectable action rows appear directly on the launcher surface instead of inside a nested tooltip-like bubble.
 - 2026-12-16: App action popup sizing — keep popup height content-driven, but set a 240px minimum width and make menu rows fill it so actions read as a menu rather than a text-sized tooltip.
 - 2026-12-16: View navigation — Ctrl+Left/Right cycles through Apps, Bluetooth, and Media with wraparound; GtkStack slides left for rightward navigation and right for leftward navigation to match the key direction.
