@@ -2,8 +2,6 @@
 
 ## NOW
 
-- [x] in app list, we use ctrl+enter to show the selected apps options, clicking on an options works as expected but hitting enter does not and should be equal to clicking an option    
-
 ## NEXT
 
 ## LATER
