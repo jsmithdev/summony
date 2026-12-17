@@ -16,7 +16,7 @@
 use gtk4::prelude::*;
 use gtk4_layer_shell::{KeyboardMode, Layer, LayerShell};
 use std::cell::RefCell;
-use std::sync::Arc;
+use std::rc::Rc;
 use std::time::Duration;
 
 const TITLE: &str = "summony-pop-probe";
@@ -99,7 +99,7 @@ fn main() {
 /// A ListView of plain rows (Box + label), like the real result rows.
 /// Returns the list and a cell that holds the first row's Box (the
 /// popover anchor) once the row is realized.
-fn build_list(titles: &[&str]) -> (gtk4::ListView, Arc<RefCell<Option<gtk4::Widget>>>) {
+fn build_list(titles: &[&str]) -> (gtk4::ListView, Rc<RefCell<Option<gtk4::Widget>>>) {
     let model = gtk4::gio::ListStore::builder()
         .item_type(gtk4::Label::static_type())
         .build();
@@ -110,7 +110,7 @@ fn build_list(titles: &[&str]) -> (gtk4::ListView, Arc<RefCell<Option<gtk4::Widg
     selection.set_autoselect(false);
     let list = gtk4::ListView::builder().model(&selection).build();
 
-    let first_row: Arc<RefCell<Option<gtk4::Widget>>> = Arc::new(RefCell::new(None));
+    let first_row: Rc<RefCell<Option<gtk4::Widget>>> = Rc::new(RefCell::new(None));
     let factory = gtk4::SignalListItemFactory::new();
     let first_row_setup = first_row.clone();
     factory.connect_setup(move |_factory, obj| {
@@ -137,10 +137,12 @@ fn build_list(titles: &[&str]) -> (gtk4::ListView, Arc<RefCell<Option<gtk4::Widg
         let Some(t) = item.item().and_downcast::<gtk4::Label>() else {
             return;
         };
-        if let Some(row) = item.child().and_downcast::<gtk4::Box>() {
-            if let Some(label) = row.first_child().and_downcast::<gtk4::Label>() {
-                label.set_text(&t.label());
-            }
+        if let Some(label) = item
+            .child()
+            .and_downcast::<gtk4::Box>()
+            .and_then(|row| row.first_child().and_downcast::<gtk4::Label>())
+        {
+            label.set_text(&t.label());
         }
     });
     list.set_factory(Some(&factory));
