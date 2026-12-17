@@ -2,11 +2,7 @@
 
 ## NOW
 
-- [x] bottom bar, move arrow nav hints below other hints, should align center of very bottom / to the left of settings icon
-
-- [x] make a list of src files that are over 150 lines which can be a 2 column file with filepath and number of lines ordered by number of lines (highest first) — see `.aboot/LONG_FILES.md`
-
-- [x] like bluetooth, we should make a view to support wifi
+- [x] in app list, we use ctrl+enter to show the selected apps options, clicking on an options works as expected but hitting enter does not and should be equal to clicking an option    
 
 ## NEXT
 

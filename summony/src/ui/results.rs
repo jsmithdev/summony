@@ -191,6 +191,7 @@ pub(super) fn show_actions_popover(anchor: &gtk4::Widget, actions: Vec<ItemActio
     menu.set_hexpand(true);
     menu.set_halign(gtk4::Align::Fill);
     let popover_weak = popover.downgrade();
+    let mut first_button: Option<gtk4::Button> = None;
     for ItemAction { label, action } in actions {
         let label_widget = gtk4::Label::new(Some(&label));
         label_widget.set_xalign(0.0);
@@ -199,6 +200,9 @@ pub(super) fn show_actions_popover(anchor: &gtk4::Widget, actions: Vec<ItemActio
         button.add_css_class("flat");
         button.set_hexpand(true);
         button.set_halign(gtk4::Align::Fill);
+        if first_button.is_none() {
+            first_button = Some(button.clone());
+        }
         let popover_weak = popover_weak.clone();
         button.connect_clicked(move |_| {
             if let Some(popover) = popover_weak.upgrade() {
@@ -217,6 +221,12 @@ pub(super) fn show_actions_popover(anchor: &gtk4::Widget, actions: Vec<ItemActio
         }
     });
     popover.popup();
+    // The popover's autohide focus lands on the (focusable) list box, which
+    // ignores Enter; focus the first option so Enter and the arrow keys
+    // behave the same as clicking it.
+    if let Some(button) = first_button {
+        button.grab_focus();
+    }
 }
 
 #[cfg(test)]
