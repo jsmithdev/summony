@@ -88,6 +88,26 @@ pub fn execute(action: &Action, clipboard: &gdk::Clipboard) {
         Action::CopyText(text) => {
             clipboard.set_text(text);
         }
+        // The full entry text is decoded on demand: list output is
+        // truncated (Go cliphist) and may flatten newlines (C7).
+        Action::CopyClip { id } => {
+            let Some(bin) = crate::engine::find_cliphist() else {
+                warn!(id, "cliphist not found — cannot decode clip");
+                return;
+            };
+            match std::process::Command::new(bin)
+                .arg("decode")
+                .arg(id)
+                .output()
+            {
+                Ok(output) if output.status.success() => {
+                    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+                    clipboard.set_text(&text);
+                }
+                Ok(output) => warn!(id, "cliphist decode exited with {}", output.status),
+                Err(e) => warn!(id, "cliphist decode failed: {e}"),
+            }
+        }
         Action::OpenUrl(url) => {
             if let Err(e) = webbrowser::open(url) {
                 warn!(url = %url, "failed to open url: {e}");

@@ -20,8 +20,11 @@ pub enum Action {
     },
     /// Open a file with the default handler.
     OpenFile(PathBuf),
-    /// Copy text to the clipboard (calculator results, clipboard history).
+    /// Copy text to the clipboard (calculator results, current clipboard).
     CopyText(String),
+    /// Copy a cliphist history entry by id — the full text is fetched
+    /// via `cliphist decode` at activation time (C7).
+    CopyClip { id: String },
     /// Open a URL in the default browser.
     OpenUrl(String),
     /// Run a shell command via `$SHELL -c`, detached (C10).

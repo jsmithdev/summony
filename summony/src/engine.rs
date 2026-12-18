@@ -16,11 +16,13 @@ use modron::{
     FilesProvider, Provider, UsageStats, WebProvider, default_path,
 };
 
-/// The built engine plus the providers that run index watchers (M2).
+/// The built engine plus the providers that run background refreshers
+/// (M2).
 pub struct EngineBundle {
     pub engine: Arc<Engine>,
     pub apps: Option<Arc<AppsProvider>>,
     pub files: Option<Arc<FilesProvider>>,
+    pub clipboard: Option<Arc<ClipboardProvider>>,
 }
 
 /// Daemon-side handle to the engine (M2).
@@ -76,6 +78,13 @@ impl EngineHandle {
                     files.watch(cancel).await;
                 });
             }
+            if let Some(clipboard) = &bundle.clipboard {
+                let clipboard = clipboard.clone();
+                let cancel = token.clone();
+                tokio::spawn(async move {
+                    clipboard.watch(cancel).await;
+                });
+            }
         }
         *self.watchers.write().unwrap_or_else(|p| p.into_inner()) = Some(token);
         *self.engine.write().unwrap_or_else(|p| p.into_inner()) = bundle.map(|b| b.engine);
@@ -117,11 +126,12 @@ impl ClipboardSource for ClipboardCache {
 
 /// Build the engine from `config` (M2). Heavy (filesystem walks) — call
 /// via `spawn_blocking`.
-pub fn build(config: &Config, clipboard: Arc<ClipboardCache>) -> Option<EngineBundle> {
+pub fn build(config: &Config, clipboard_cache: Arc<ClipboardCache>) -> Option<EngineBundle> {
     let usage = Arc::new(UsageStats::load(default_path()));
     let mut providers: Vec<Arc<dyn Provider>> = Vec::new();
     let mut apps: Option<Arc<AppsProvider>> = None;
     let mut files: Option<Arc<FilesProvider>> = None;
+    let mut clipboard: Option<Arc<ClipboardProvider>> = None;
 
     for id in &config.enabled_providers {
         match id.as_str() {
@@ -145,7 +155,9 @@ pub fn build(config: &Config, clipboard: Arc<ClipboardCache>) -> Option<EngineBu
             "calculator" => providers.push(CalculatorProvider::new()),
             "web" => providers.push(WebProvider::new(&config.web_search_engines)),
             "clipboard" => {
-                providers.push(ClipboardProvider::new(find_cliphist(), clipboard.clone()));
+                let provider = ClipboardProvider::new(find_cliphist(), clipboard_cache.clone());
+                providers.push(provider.clone());
+                clipboard = Some(provider);
             }
             "command" => providers.push(CommandProvider::new()),
             other => tracing::warn!("unknown provider id {other:?} — skipping"),
@@ -156,11 +168,12 @@ pub fn build(config: &Config, clipboard: Arc<ClipboardCache>) -> Option<EngineBu
         engine: Arc::new(Engine::new(providers, usage)),
         apps,
         files,
+        clipboard,
     })
 }
 
 /// Locate the `cliphist` binary on PATH (C7).
-fn find_cliphist() -> Option<PathBuf> {
+pub(crate) fn find_cliphist() -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     for dir in std::env::split_paths(&path) {
         let candidate = dir.join("cliphist");
