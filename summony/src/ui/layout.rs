@@ -304,7 +304,11 @@ pub(super) fn build(
     let nav_keys = gtk4::EventControllerKey::new();
     nav_keys.set_propagation_phase(gtk4::PropagationPhase::Capture);
     nav_keys.connect_key_pressed(move |_ctrl, keyval, _code, state| {
-        if !state.contains(gdk::ModifierType::CONTROL_MASK) {
+        // Ctrl+arrow only: Ctrl+Shift+arrow must fall through to the
+        // entry's word-selection behavior.
+        if !state.contains(gdk::ModifierType::CONTROL_MASK)
+            || state.contains(gdk::ModifierType::SHIFT_MASK)
+        {
             return glib::Propagation::Proceed;
         }
         match keyval {
@@ -790,8 +794,15 @@ fn build_footer() -> (gtk4::CenterBox, gtk4::Label) {
     footer.add_css_class("key-hints");
     let mode = gtk4::Label::builder().label("Apps").build();
     mode.add_css_class("dim-label");
+    mode.add_css_class("mode-label");
     mode.set_xalign(0.0);
     mode.update_property(&[Property::Label("Search mode")]);
+    // Clicking the mode name shows the search prefix hotkeys.
+    let click = gtk4::GestureClick::new();
+    click.connect_released(move |_gesture, _n_press, _x, _y| {
+        later(|s| s.ui.show_hotkeys());
+    });
+    mode.add_controller(click);
     let hints = gtk4::Label::builder()
         .label("↵ select · ctrl+→ bluetooth/wifi/media · esc close")
         .build();
@@ -800,4 +811,55 @@ fn build_footer() -> (gtk4::CenterBox, gtk4::Label) {
     footer.set_start_widget(Some(&mode));
     footer.set_center_widget(Some(&hints));
     (footer, mode)
+}
+
+/// Search-entry prefix hotkeys (C9), mirroring
+/// `modron::query::DEFAULT_PREFIXES`: the typed prefix and the mode name
+/// shown in the footer.
+const PREFIX_HOTKEYS: [(&str, &str); 5] = [
+    ("/", "Files"),
+    ("@", "Web"),
+    ("=", "Calculator"),
+    (":", "Clipboard"),
+    ("!", "Command"),
+];
+
+/// Present the search prefix hotkeys in a popover anchored to the
+/// footer's mode label; it is informational, so it closes on the next
+/// outside click (autohide).
+pub(super) fn show_hotkeys_popover(anchor: &gtk4::Widget) {
+    let popover = gtk4::Popover::new();
+    popover.set_has_arrow(false);
+    popover.set_position(gtk4::PositionType::Top);
+    popover.set_parent(anchor);
+    popover.add_css_class("hotkeys-popover");
+    let list = gtk4::Box::builder()
+        .orientation(gtk4::Orientation::Vertical)
+        .spacing(2)
+        .build();
+    list.add_css_class("hotkeys");
+    for (prefix, name) in PREFIX_HOTKEYS {
+        let row = gtk4::Box::builder()
+            .orientation(gtk4::Orientation::Horizontal)
+            .spacing(12)
+            .build();
+        row.add_css_class("hotkeys-row");
+        let key = gtk4::Label::builder().label(prefix).build();
+        key.add_css_class("hotkey-key");
+        let desc = gtk4::Label::builder().label(name).build();
+        desc.add_css_class("hotkey-desc");
+        desc.set_xalign(0.0);
+        desc.set_hexpand(true);
+        row.append(&key);
+        row.append(&desc);
+        list.append(&row);
+    }
+    popover.set_child(Some(&list));
+    let popover_weak = popover.downgrade();
+    popover.connect_closed(move |_| {
+        if let Some(popover) = popover_weak.upgrade() {
+            popover.unparent();
+        }
+    });
+    popover.popup();
 }

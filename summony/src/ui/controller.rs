@@ -401,6 +401,18 @@ impl UiController {
         super::results::show_actions_popover(&layout.search_entry.clone().upcast(), actions);
     }
 
+    /// Show the search prefix hotkeys (C9) in a popover anchored to the
+    /// footer's mode label; opened by clicking that label.
+    pub(super) fn show_hotkeys(&self) {
+        let Some(layout) = self.layout.as_ref() else {
+            return;
+        };
+        if !layout.window.is_visible() {
+            return;
+        }
+        super::layout::show_hotkeys_popover(&layout.mode_label.clone().upcast());
+    }
+
     pub(super) fn activate_position(&mut self, pos: u32) {
         let Some(item) = self.search.state.items().get(pos as usize).cloned() else {
             return;

@@ -320,6 +320,38 @@ popover.item-menu-popover > contents {
     background-color: rgba(205, 214, 244, 0.12);
 }
 
+/* Search prefix hotkeys popover (opened by clicking the footer's mode
+   label). */
+popover.hotkeys-popover,
+popover.hotkeys-popover.background {
+    background-color: var(--summony-surface);
+    color: var(--summony-text);
+    border: none;
+    border-radius: 12px;
+    box-shadow: none;
+    padding: 8px;
+}
+popover.hotkeys-popover > contents {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+}
+.hotkeys {
+    min-width: 200px;
+}
+.hotkeys-row {
+    padding: 2px 4px;
+}
+.hotkey-key {
+    min-width: 28px;
+    font-weight: bold;
+    color: var(--summony-accent);
+}
+.hotkey-desc {
+    color: var(--summony-cp-subtext1);
+}
+
 /* Unread-notification badge on the top-bar bell. */
 .summony-window .bell-badge {
     background-color: var(--summony-accent);
@@ -366,6 +398,19 @@ popover.item-menu-popover > contents {
 }
 .summony-window .settings-gear:hover {
     opacity: 1;
+}
+
+/* Footer mode label ("Apps"/"Files"/…): clickable, opens the search
+   prefix hotkeys popover. The negative margin keeps the text aligned
+   with the footer edge despite the hover padding. */
+.summony-window .mode-label {
+    cursor: pointer;
+    padding: 1px 6px;
+    margin-left: -6px;
+    border-radius: 6px;
+}
+.summony-window .mode-label:hover {
+    background-color: rgba(205, 214, 244, 0.08);
 }
 
 /* Full media main view. */
