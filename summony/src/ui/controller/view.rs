@@ -1,0 +1,48 @@
+/// The main area's view: the apps search (first), then Bluetooth, Wi-Fi,
+/// Media, and Audio, cycling with wraparound.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum View {
+    Apps,
+    Bluetooth,
+    Wifi,
+    Media,
+    Audio,
+}
+
+impl View {
+    pub(super) fn step(self, delta: i32) -> Self {
+        match (self, delta.signum()) {
+            (view, 0) => view,
+            (Self::Apps, 1) => Self::Bluetooth,
+            (Self::Bluetooth, 1) => Self::Wifi,
+            (Self::Wifi, 1) => Self::Media,
+            (Self::Media, 1) => Self::Audio,
+            (Self::Audio, 1) => Self::Apps,
+            (Self::Apps, -1) => Self::Audio,
+            (Self::Bluetooth, -1) => Self::Apps,
+            (Self::Wifi, -1) => Self::Bluetooth,
+            (Self::Media, -1) => Self::Wifi,
+            (Self::Audio, -1) => Self::Media,
+            _ => self,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::View;
+
+    #[test]
+    fn view_navigation_wraps_in_both_directions() {
+        assert_eq!(View::Apps.step(1), View::Bluetooth);
+        assert_eq!(View::Bluetooth.step(1), View::Wifi);
+        assert_eq!(View::Wifi.step(1), View::Media);
+        assert_eq!(View::Media.step(1), View::Audio);
+        assert_eq!(View::Audio.step(1), View::Apps);
+        assert_eq!(View::Apps.step(-1), View::Audio);
+        assert_eq!(View::Audio.step(-1), View::Media);
+        assert_eq!(View::Media.step(-1), View::Wifi);
+        assert_eq!(View::Wifi.step(-1), View::Bluetooth);
+        assert_eq!(View::Bluetooth.step(-1), View::Apps);
+    }
+}
