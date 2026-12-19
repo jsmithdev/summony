@@ -87,3 +87,19 @@ pub(super) trait NmSettings {
         device: OwnedObjectPath,
     ) -> zbus::Result<OwnedObjectPath>;
 }
+
+/// A user-facing message for a failed NetworkManager call (D8): a
+/// missing bus name means NetworkManager is not running.
+pub(super) fn nm_error(e: zbus::Error) -> String {
+    match &e {
+        zbus::Error::FDO(fdo)
+            if matches!(
+                fdo.as_ref(),
+                zbus::fdo::Error::ServiceUnknown(_) | zbus::fdo::Error::NameHasNoOwner(_)
+            ) =>
+        {
+            "NetworkManager is not running".to_string()
+        }
+        _ => e.to_string(),
+    }
+}

@@ -239,6 +239,56 @@
     padding: 6px 10px;
 }
 
+.summony-window .audio-content {
+    padding: 4px;
+}
+
+.summony-window .audio-title {
+    font-size: 1.2em;
+    font-weight: bold;
+}
+
+.summony-window .audio-icon {
+    margin-right: 4px;
+    color: var(--summony-text);
+    opacity: 0.72;
+    -gtk-icon-size: 20px;
+}
+
+.summony-window .audio-default {
+    color: var(--summony-accent);
+    opacity: 1;
+}
+
+.summony-window .audio-list {
+    background-color: transparent;
+}
+
+.summony-window .audio-row {
+    padding: 5px 8px;
+}
+
+.summony-window .audio-source {
+    padding: 2px 4px;
+}
+
+.summony-window .audio-detail {
+    font-size: 0.9em;
+}
+
+.summony-window .audio-control {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 4px;
+    color: var(--summony-text);
+    opacity: 0.72;
+}
+
+.summony-window .audio-muted {
+    color: var(--summony-accent);
+    opacity: 1;
+}
+
 /* The selected media player row. */
 .summony-window .media-selected {
     background-color: var(--summony-accent);

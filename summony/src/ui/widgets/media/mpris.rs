@@ -3,6 +3,9 @@
 //! controls.
 
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
+use std::path::PathBuf;
+use std::time::Duration;
 
 use tracing::debug;
 use zbus::wire::OwnedVariant;
@@ -111,7 +114,11 @@ async fn read_player(conn: &zbus::Connection, bus_name: &str) -> Option<PlayerIn
     };
     let status = player.playback_status().await.ok()?;
     let metadata = player.metadata().await.ok()?;
-    let (title, artist, art) = extract_metadata(&metadata);
+    let (title, artist, art_url) = extract_metadata(&metadata);
+    let art = match art_url {
+        Some(url) if url.starts_with("https://") => fetch_remote_art(&url).await,
+        other => other,
+    };
     Some(PlayerInfo {
         bus_name: bus_name.to_string(),
         identity,
@@ -143,15 +150,84 @@ pub(super) fn extract_metadata(
     let art = meta
         .get("mpris:artUrl")
         .and_then(|v| v.downcast_ref::<String>().ok())
-        .and_then(|u| file_url_to_path(&u));
+        .and_then(|url| {
+            if let Some(path) = file_url_to_path(&url) {
+                Some(path)
+            } else if reqwest::Url::parse(&url).is_ok_and(|parsed| parsed.scheme() == "https") {
+                Some(url.to_string())
+            } else {
+                None
+            }
+        });
     (title, artist, art)
 }
 
 /// Convert a `file://` art URL to a local path (D10). Remote URLs are
 /// not loaded in v1.
 pub(super) fn file_url_to_path(url: &str) -> Option<String> {
-    let path = url.strip_prefix("file://")?;
-    (!path.is_empty()).then(|| path.to_string())
+    let raw_path = url.strip_prefix("file://")?;
+    if raw_path.is_empty() {
+        return None;
+    }
+    let path = reqwest::Url::parse(url)
+        .ok()
+        .and_then(|parsed| parsed.to_file_path().ok())
+        .unwrap_or_else(|| PathBuf::from(raw_path));
+    path.to_str().map(str::to_string)
+}
+
+/// Fetch an HTTPS artwork URL into the user's cache. The size limit keeps
+/// player-provided metadata from causing an unbounded download.
+async fn fetch_remote_art(url: &str) -> Option<String> {
+    const MAX_ART_BYTES: usize = 12 * 1024 * 1024;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    url.hash(&mut hasher);
+    let cache_dir = dirs::cache_dir()?.join("summony/media-art");
+    let path = cache_dir.join(format!("{:016x}.img", hasher.finish()));
+    if path.is_file() {
+        return path.to_str().map(str::to_string);
+    }
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .ok()?;
+
+    let response = client.get(url).send().await.ok()?.error_for_status().ok()?;
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)?
+        .to_str()
+        .ok()?
+        .split(';')
+        .next()?
+        .trim();
+    if !content_type.starts_with("image/") {
+        return None;
+    }
+    if response
+        .content_length()
+        .is_some_and(|length| length > MAX_ART_BYTES as u64)
+    {
+        return None;
+    }
+
+    let mut response = response;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.ok()? {
+        if bytes.len().saturating_add(chunk.len()) > MAX_ART_BYTES {
+            return None;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    std::fs::create_dir_all(&cache_dir).ok()?;
+    let temporary_path = temporary_art_path(&path);
+    std::fs::write(&temporary_path, bytes).ok()?;
+    std::fs::rename(&temporary_path, &path).ok()?;
+    path.to_str().map(str::to_string)
+}
+
+fn temporary_art_path(path: &std::path::Path) -> PathBuf {
+    path.with_extension("download")
 }
 
 /// A transport control for the selected player (D10).

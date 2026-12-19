@@ -1,28 +1,21 @@
 //! Reading NetworkManager state (D8): reads the current state (radio,
 //! active connection, visible networks) over the session bus.
 
-use tracing::debug;
-
 use super::dbus::{
     AccessPointProxy, ConnectionActiveProxy, ConnectionSettingsProxy, DeviceWirelessProxy,
-    NetworkManagerProxy,
+    NetworkManagerProxy, nm_error,
 };
 use super::state::{NetworkInfo, WifiState, is_locked, ssid_to_string};
 
 /// Read the current NetworkManager state (D8). Fails when NetworkManager
 /// is not running (the widget degrades to an "unavailable" panel).
 pub(super) async fn read_state(conn: &zbus::Connection) -> Result<WifiState, String> {
-    let nm = NetworkManagerProxy::new(conn)
-        .await
-        .map_err(|e| format!("NetworkManager is not running: {e}"))?;
+    let nm = NetworkManagerProxy::new(conn).await.map_err(nm_error)?;
 
-    let wireless_enabled = match nm.wireless_enabled().await {
-        Ok(v) => v,
-        Err(e) => {
-            debug!("wifi: reading WirelessEnabled failed: {e}");
-            false
-        }
-    };
+    // zbus builds the proxy without checking the destination, so this
+    // first real call is what tells us NetworkManager is on the bus;
+    // failing it degrades the widget to the "unavailable" panel.
+    let wireless_enabled = nm.wireless_enabled().await.map_err(nm_error)?;
 
     let mut current = None;
     if let Ok(active) = nm.get_active_connections().await {

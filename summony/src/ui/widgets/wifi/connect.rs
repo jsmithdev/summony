@@ -7,17 +7,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use zbus::wire::{OwnedObjectPath, OwnedVariant};
 
-use super::dbus::{NetworkManagerProxy, NmSettingsProxy};
+use super::dbus::{NetworkManagerProxy, NmSettingsProxy, nm_error};
 use super::state::ssid_to_string;
 
 /// Toggle the wireless radio (D8).
 pub(super) async fn set_radio(conn: &zbus::Connection, enabled: bool) -> Result<(), String> {
-    let nm = NetworkManagerProxy::new(conn)
-        .await
-        .map_err(|e| e.to_string())?;
-    nm.set_wireless_enabled(enabled)
-        .await
-        .map_err(|e| e.to_string())
+    let nm = NetworkManagerProxy::new(conn).await.map_err(nm_error)?;
+    nm.set_wireless_enabled(enabled).await.map_err(nm_error)
 }
 
 /// Connect to a network: create the connection profile, then activate it
@@ -28,20 +24,16 @@ pub(super) async fn connect_network(
     psk: Option<&str>,
 ) -> Result<(), String> {
     let any = root_path().ok_or("invalid root path")?;
-    let settings = NmSettingsProxy::new(conn)
-        .await
-        .map_err(|e| e.to_string())?;
+    let settings = NmSettingsProxy::new(conn).await.map_err(nm_error)?;
     let conn_path = settings
         .add_connection(connection_spec(ssid, psk), any)
         .await
-        .map_err(|e| e.to_string())?;
-    let nm = NetworkManagerProxy::new(conn)
-        .await
-        .map_err(|e| e.to_string())?;
+        .map_err(nm_error)?;
+    let nm = NetworkManagerProxy::new(conn).await.map_err(nm_error)?;
     let any = root_path().ok_or("invalid root path")?;
     nm.activate_connection(conn_path, any.clone(), any)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(nm_error)
 }
 
 fn root_path() -> Option<OwnedObjectPath> {

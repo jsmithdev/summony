@@ -10,6 +10,7 @@
 mod actions;
 mod connect;
 mod dbus;
+mod iwd;
 mod panel;
 mod read;
 mod refresh;
@@ -41,6 +42,7 @@ const POLL: Duration = Duration::from_secs(2);
 #[derive(Default)]
 struct Snapshot {
     available: bool,
+    backend: Option<Backend>,
     wireless_enabled: bool,
     current: Option<String>,
     networks: Vec<state::NetworkInfo>,
@@ -48,6 +50,12 @@ struct Snapshot {
     selected: Option<String>,
     busy: bool,
     status: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Backend {
+    NetworkManager,
+    Iwd,
 }
 
 /// User intent, sent from GTK signal handlers (main thread) to the

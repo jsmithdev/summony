@@ -33,7 +33,7 @@ pub const DEFAULT_WEB_ENGINES: &[&str] = &["DuckDuckGo", "Google"];
 
 /// Widgets enabled by default in v1 (M3): the real system widgets; the
 /// `demo` stub stays opt-in.
-pub const DEFAULT_WIDGETS: &[&str] = &["notifications", "media", "wifi", "bluetooth"];
+pub const DEFAULT_WIDGETS: &[&str] = &["notifications", "media", "wifi", "bluetooth", "audio"];
 
 /// Patterns skipped by the file index by default.
 pub const DEFAULT_IGNORE: &[&str] = &[

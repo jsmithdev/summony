@@ -10,7 +10,7 @@ These will each need to have their own directory made then break apart the large
 [x] | modron/src/providers/apps.rs | 875 |
 [x] | summony/src/ui/widgets/wifi.rs | 865 |
 [x] | summony/src/ui/widgets/notifications.rs | 833 |
-[ ] | summony/src/ui/layout.rs | 764 |
+[x] | summony/src/ui/layout.rs | 764 |
 [ ] | summony/src/ui/controller.rs | 717 |
 [ ] | summony/src/ui/widgets/media/mod.rs | 565 |
 [ ] | modron/src/engine.rs | 402 |

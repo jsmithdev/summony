@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use super::connect::{connection_spec, new_uuid};
+use super::dbus::nm_error;
 use super::rows::rows_changed;
 use super::state::{NetworkInfo, is_locked, ssid_to_string};
 
@@ -60,6 +61,20 @@ fn connection_spec_psk() {
     let security: HashMap<String, String> = spec["wifi-security"].clone().try_into().unwrap();
     assert_eq!(security["key-mgmt"], "wpa-psk");
     assert_eq!(security["psk"], "s3cret");
+}
+
+#[test]
+fn nm_error_maps_missing_name() {
+    let missing = zbus::Error::FDO(Box::new(zbus::fdo::Error::ServiceUnknown(
+        "The name is not activatable".into(),
+    )));
+    assert_eq!(nm_error(missing), "NetworkManager is not running");
+    let no_owner = zbus::Error::FDO(Box::new(zbus::fdo::Error::NameHasNoOwner(
+        "no owner".into(),
+    )));
+    assert_eq!(nm_error(no_owner), "NetworkManager is not running");
+    let other = zbus::Error::InvalidReply;
+    assert_eq!(nm_error(other), "Invalid D-Bus method reply");
 }
 
 #[test]

@@ -22,13 +22,14 @@ use super::with_state;
 const DEBOUNCE: Duration = Duration::from_millis(75);
 
 /// The main area's view: the apps search (first), then Bluetooth, Wi-Fi,
-/// and Media, cycling with wraparound.
+/// Media, and Audio, cycling with wraparound.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum View {
     Apps,
     Bluetooth,
     Wifi,
     Media,
+    Audio,
 }
 
 impl View {
@@ -38,11 +39,13 @@ impl View {
             (Self::Apps, 1) => Self::Bluetooth,
             (Self::Bluetooth, 1) => Self::Wifi,
             (Self::Wifi, 1) => Self::Media,
-            (Self::Media, 1) => Self::Apps,
-            (Self::Apps, -1) => Self::Media,
+            (Self::Media, 1) => Self::Audio,
+            (Self::Audio, 1) => Self::Apps,
+            (Self::Apps, -1) => Self::Audio,
             (Self::Bluetooth, -1) => Self::Apps,
             (Self::Wifi, -1) => Self::Bluetooth,
             (Self::Media, -1) => Self::Wifi,
+            (Self::Audio, -1) => Self::Media,
             _ => self,
         }
     }
@@ -65,9 +68,10 @@ pub struct UiController {
     config: Arc<ConfigStore>,
     sidebar: Sidebar,
     widgets: WidgetHost,
-    /// Refresh host for the main view's widgets (the Bluetooth view);
-    /// kept separate from the sidebar's host so a sidebar rebuild
-    /// (`Sidebar::rebuild` clears its host) does not wipe it.
+    /// Refresh host for the main view's widgets (the Bluetooth, Wi-Fi,
+    /// Media, and Audio views); kept separate from the sidebar's host so
+    /// a sidebar rebuild (`Sidebar::rebuild` clears its host) does not
+    /// wipe it.
     main_widgets: WidgetHost,
     sidebar_side: SidebarSide,
     enabled_widgets: Vec<String>,
@@ -260,6 +264,7 @@ impl UiController {
             layout.bt.stop();
             layout.media.stop();
             layout.wifi.stop();
+            layout.audio.stop();
             layout.window.destroy();
             // The scrim is a separate window — destroy it too, or a close
             // while it is up would leave the darkening on the desktop.
@@ -523,6 +528,7 @@ impl UiController {
                 View::Bluetooth => "bluetooth",
                 View::Wifi => "wifi",
                 View::Media => "media",
+                View::Audio => "audio",
             },
             delta,
         );
@@ -556,6 +562,7 @@ impl UiController {
             "bluetooth" => first_focusable(&layout.bt_col.clone().upcast()),
             "wifi" => first_focusable(&layout.wifi_col.clone().upcast()),
             "media" => first_focusable(&layout.media_col.clone().upcast()),
+            "audio" => first_focusable(&layout.audio_col.clone().upcast()),
             _ => None,
         };
         if let Some(f) = target {
@@ -723,8 +730,10 @@ mod tests {
         assert_eq!(View::Apps.step(1), View::Bluetooth);
         assert_eq!(View::Bluetooth.step(1), View::Wifi);
         assert_eq!(View::Wifi.step(1), View::Media);
-        assert_eq!(View::Media.step(1), View::Apps);
-        assert_eq!(View::Apps.step(-1), View::Media);
+        assert_eq!(View::Media.step(1), View::Audio);
+        assert_eq!(View::Audio.step(1), View::Apps);
+        assert_eq!(View::Apps.step(-1), View::Audio);
+        assert_eq!(View::Audio.step(-1), View::Media);
         assert_eq!(View::Media.step(-1), View::Wifi);
         assert_eq!(View::Wifi.step(-1), View::Bluetooth);
         assert_eq!(View::Bluetooth.step(-1), View::Apps);

@@ -18,6 +18,9 @@ pub(super) fn submit_connect(inner: &WifiInner, entry: Option<&gtk4::Entry>) {
         return;
     };
     let psk = entry.map(|e| e.text().to_string()).unwrap_or_default();
+    if let Some(entry) = entry {
+        entry.set_text("");
+    }
     let _ = inner.actions.send(Action::Connect {
         ssid: selected.into_bytes(),
         psk: if psk.is_empty() { None } else { Some(psk) },

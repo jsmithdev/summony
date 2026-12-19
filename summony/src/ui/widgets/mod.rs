@@ -20,6 +20,7 @@ use crate::config::Sidebar as SidebarSide;
 
 use super::with_state;
 
+mod audio;
 mod bluetooth;
 mod demo;
 mod media;
@@ -94,6 +95,7 @@ type WidgetFactory = fn() -> Arc<dyn Widget>;
 /// The widget registry (D7): id → factory.
 pub fn registry() -> Vec<(&'static str, WidgetFactory)> {
     vec![
+        ("audio", || Arc::new(audio::AudioWidget::new())),
         ("bluetooth", || Arc::new(bluetooth::BtWidget::new())),
         ("demo", || Arc::new(demo::DemoWidget::new())),
         ("media", || Arc::new(media::MediaWidget::new())),
@@ -121,6 +123,13 @@ pub fn media_widget() -> Arc<dyn Widget> {
 /// is read-only until the user acts).
 pub fn wifi_widget() -> Arc<dyn Widget> {
     Arc::new(wifi::WifiWidget::main_view())
+}
+
+/// Create a fresh audio-sources widget for the main view, independent of
+/// the sidebar's widget set (two instances may poll PipeWire concurrently;
+/// the poll is read-only until the user acts).
+pub fn audio_widget() -> Arc<dyn Widget> {
+    Arc::new(audio::AudioWidget::main_view())
 }
 
 /// Resolve the configured widget ids against the registry: unknown ids

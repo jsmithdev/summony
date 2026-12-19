@@ -20,7 +20,11 @@ fn file_url_parsing() {
         file_url_to_path("file://art.png").as_deref(),
         Some("art.png")
     );
-    assert_eq!(file_url_to_path("http://example.com/a.png"), None);
+    assert_eq!(
+        file_url_to_path("file:///tmp/album%20art.png").as_deref(),
+        Some("/tmp/album art.png")
+    );
+    assert_eq!(file_url_to_path("https://example.com/a.png"), None);
     assert_eq!(file_url_to_path("file://"), None);
     assert_eq!(file_url_to_path(""), None);
 }
@@ -50,6 +54,15 @@ fn metadata_missing_fields() {
     assert!(title.is_empty());
     assert!(artist.is_empty());
     assert!(art.is_none());
+}
+
+#[test]
+fn metadata_keeps_https_art_url_for_fetching() {
+    let mut meta: HashMap<String, OwnedVariant> = HashMap::new();
+    let url = "https://i.scdn.co/image/test-art";
+    meta.insert("mpris:artUrl".into(), variant(url.to_string()));
+    let (_, _, art) = extract_metadata(&meta);
+    assert_eq!(art.as_deref(), Some(url));
 }
 
 /// End-to-end against mock MPRIS players on a private bus (D10).

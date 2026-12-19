@@ -7,7 +7,7 @@
   - if only `.aboot/BOARD.md` is mentioned in the request: work the board per the rules below.
   - Both kinds → ask which mode the session is in before touching `.aboot/BOARD.md`.
 - Maintain `.aboot/BOARD.md` as a checkbox list of remaining tasks.
-- one agent should work on one item at a time, in order, and check it off in `.aboot/BOARD.md` prior to working another item.
+- one agent, not including sub agents, should work on one item at a time, in order, and check it off in `.aboot/BOARD.md` prior to working another item.
 - Any non-obvious decisions should be recorded in `.aboot/DECISIONS.md`.
 
 ## Project Facts
@@ -30,5 +30,5 @@ A task is done when all of the following hold:
 ## Rules
 - Keep changes minimal and consistent with the existing codebase.
 - Verify after every change: run the build/test commands above before starting the next task.
-- if no tests need ran and build passes, commit all changes
+- if tno tests need ran and build passes, commit all changes
 <!-- aboot:end -->
