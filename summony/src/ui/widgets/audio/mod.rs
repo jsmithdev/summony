@@ -1,7 +1,4 @@
-//! Audio-sources widget: PipeWire input devices (microphones, line-in)
-//! over `wpctl`/`pactl` — source list, default marker, per-source mute
-//! toggle, and click-to-set-default. Degrades to an "unavailable" panel
-//! when PipeWire/WirePlumber is not running.
+//! PipeWire input and output devices, default selection, mute and session pins.
 //!
 //! Threading follows D7: GTK is built and updated on the main loop
 //! thread only; the background task (daemon's tokio runtime) talks to
@@ -9,6 +6,10 @@
 
 mod actions;
 mod core;
+mod panel;
+mod parse;
+mod pins;
+mod row;
 mod rows;
 
 #[cfg(test)]
@@ -18,7 +19,6 @@ use std::sync::Arc;
 use std::sync::{Mutex, RwLock};
 use std::time::Duration;
 
-use gtk4::prelude::*;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::info;
@@ -36,6 +36,7 @@ const POLL: Duration = Duration::from_secs(2);
 struct Snapshot {
     available: bool,
     sources: Vec<SourceInfo>,
+    sinks: Vec<SourceInfo>,
     busy: bool,
     status: String,
 }
@@ -45,6 +46,7 @@ struct Snapshot {
 enum Action {
     Select { id: u32 },
     Mute { id: u32 },
+    Pin { output: bool, name: String },
 }
 
 pub struct AudioWidget {
@@ -93,75 +95,7 @@ impl Widget for AudioWidget {
     }
 
     fn build(&self, host: &mut WidgetHost, _top_bar: &TopBar) -> gtk4::Widget {
-        let content = gtk4::Box::builder()
-            .orientation(gtk4::Orientation::Vertical)
-            .spacing(4)
-            .build();
-        content.add_css_class("widget-content");
-        content.add_css_class("audio-content");
-
-        let header = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
-        let title = gtk4::Label::new(Some("Audio"));
-        title.add_css_class("audio-title");
-        title.set_xalign(0.0);
-        title.set_hexpand(true);
-        title.set_visible(self.main_view);
-        header.append(&title);
-        content.append(&header);
-
-        // Source list (rebuilt only when it actually changes).
-        // `vexpand` lets the list fill the middle of the main audio view;
-        // `max_content_height` only caps the *natural* request, so in the
-        // sidebar (which allocates natural height) the list stays compact
-        // at 160px while the main view grows it to fill and scrolls as
-        // needed.
-        let list = gtk4::ListBox::new();
-        list.add_css_class("audio-list");
-        list.set_selection_mode(gtk4::SelectionMode::None);
-        let scroll = gtk4::ScrolledWindow::new();
-        scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
-        scroll.set_max_content_height(160);
-        scroll.set_vexpand(true);
-        scroll.set_child(Some(&list));
-        content.append(&scroll);
-
-        // Status line.
-        let status = gtk4::Label::builder().label("").build();
-        status.add_css_class("dim-label");
-        status.set_xalign(0.0);
-        status.set_wrap(true);
-        content.append(&status);
-
-        let inner = self.inner.clone();
-        let id = self.id();
-
-        let list_weak = list.downgrade();
-        let status_weak = status.downgrade();
-        // Last rendered rows, for change detection (main thread only).
-        let last_rendered = std::cell::RefCell::new(None::<(Vec<SourceInfo>, bool, bool)>);
-
-        host.register(
-            id,
-            Box::new(move || {
-                let Ok(snap) = inner.snapshot.read() else {
-                    return;
-                };
-                if let Some(list) = list_weak.upgrade() {
-                    list.set_sensitive(!snap.busy);
-                    let rendered = (snap.sources.clone(), snap.available, snap.busy);
-                    let changed = last_rendered.borrow().as_ref() != Some(&rendered);
-                    if changed {
-                        rows::rebuild_rows(&list, &snap.sources, snap.available, inner.clone());
-                        *last_rendered.borrow_mut() = Some(rendered);
-                    }
-                }
-                if let Some(status) = status_weak.upgrade() {
-                    status.set_text(&snap.status);
-                    status.set_visible(!snap.status.is_empty());
-                }
-            }),
-        );
-        content.upcast()
+        panel::build(host, self.inner.clone(), self.main_view)
     }
 
     fn start(&self, runtime: tokio::runtime::Handle) {
@@ -206,8 +140,9 @@ async fn poll(inner: &AudioInner) {
             };
             let was_available = snap.available;
             snap.available = true;
-            let count = state.sources.len();
+            let count = state.sources.len() + state.sinks.len();
             snap.sources = state.sources;
+            snap.sinks = state.sinks;
             if !was_available {
                 snap.status.clear();
                 info!(sources = count, "audio: PipeWire available");
@@ -224,4 +159,5 @@ fn set_unavailable(inner: &AudioInner, reason: String) {
     snap.status = reason;
     snap.available = false;
     snap.sources.clear();
+    snap.sinks.clear();
 }

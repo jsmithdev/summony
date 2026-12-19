@@ -2,7 +2,7 @@
 //! transport calls and snapshot updates on the background task.
 
 use super::mpris::{next_track, play_pause, prev_track};
-use super::{Action, MediaInner, set_unavailable};
+use super::state::{Action, MediaInner, set_unavailable};
 
 /// User intents from the panel (D10).
 pub(super) async fn handle_action(inner: &MediaInner, action: Action) {

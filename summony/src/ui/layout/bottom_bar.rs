@@ -16,6 +16,7 @@ pub(super) fn build_bottom_bar() -> (gtk4::CenterBox, gtk4::Label) {
     settings_gear.add_css_class("settings-gear");
     settings_gear.set_icon_name("emblem-system-symbolic");
     settings_gear.update_property(&[Property::Label("Settings")]);
+    settings_gear.set_tooltip_text(Some("Settings"));
     settings_gear.connect_clicked(move |_| later(|s| s.ui.toggle_settings()));
     bottom_bar.set_end_widget(Some(&settings_gear));
     (bottom_bar, nav_hint)

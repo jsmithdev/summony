@@ -2,7 +2,7 @@
 //! mutations and snapshot updates on the background task.
 
 use super::core;
-use super::{Action, AudioInner, poll};
+use super::{Action, AudioInner, pins, poll};
 use crate::ui::widgets::post_refresh;
 
 /// User intents from the panel.
@@ -10,10 +10,10 @@ pub(super) async fn handle_action(inner: &AudioInner, action: Action) {
     match action {
         Action::Select { id } => {
             let name = name_of(inner, id);
-            set_busy(inner, "Setting default input…".to_string());
+            set_busy(inner, "Setting default device…".to_string());
             post_refresh("audio");
             let result = core::set_default(id).await;
-            finish(inner, name, result, "Default input set");
+            finish(inner, name, result, "Default device set");
             poll(inner).await;
         }
         Action::Mute { id } => {
@@ -23,6 +23,14 @@ pub(super) async fn handle_action(inner: &AudioInner, action: Action) {
             let result = core::toggle_mute(id).await;
             finish(inner, name, result, "Mute updated");
             poll(inner).await;
+        }
+        Action::Pin { output, name } => {
+            let Some(pinned) = pins::toggle(output, &name) else {
+                return;
+            };
+            if let Ok(mut snap) = inner.snapshot.write() {
+                snap.status = format!("{} {name}", if pinned { "Pinned" } else { "Unpinned" });
+            }
         }
     }
 }
@@ -36,6 +44,7 @@ fn name_of(inner: &AudioInner, id: u32) -> String {
         .and_then(|snap| {
             snap.sources
                 .iter()
+                .chain(snap.sinks.iter())
                 .find(|s| s.id == id)
                 .map(|s| s.name.clone())
         })

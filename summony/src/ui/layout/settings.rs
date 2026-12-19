@@ -20,6 +20,7 @@ pub(super) fn build_settings(
     close.add_css_class("settings-close");
     close.set_icon_name("window-close-symbolic");
     close.update_property(&[Property::Label("Close settings")]);
+    close.set_tooltip_text(Some("Close settings"));
     close.connect_clicked(move |_| later(|s| s.ui.toggle_settings()));
     header.set_start_widget(Some(&title));
     header.set_end_widget(Some(&close));

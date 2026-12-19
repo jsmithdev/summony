@@ -12,7 +12,7 @@ These will each need to have their own directory made then break apart the large
 [x] | summony/src/ui/widgets/notifications.rs | 833 |
 [x] | summony/src/ui/layout.rs | 764 |
 [x] | summony/src/ui/controller.rs | 717 |
-[ ] | summony/src/ui/widgets/media/mod.rs | 565 |
+[x] | summony/src/ui/widgets/media/mod.rs | 565 |
 [ ] | modron/src/engine.rs | 402 |
 [ ] | summony/src/config.rs | 384 |
 [ ] | summony/src/ui/widgets/bluetooth/mod.rs | 338 |

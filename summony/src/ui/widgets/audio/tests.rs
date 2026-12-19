@@ -1,4 +1,5 @@
-use super::core::{AudioState, SourceInfo, parse_mutes, parse_status};
+use super::core::{SourceInfo, devices};
+use super::parse::{parse_mutes, parse_sinks, parse_status};
 use super::rows::{detail, sort_sources};
 
 /// A trimmed sample of real `wpctl status` output (PipeWire 1.6.12):
@@ -37,6 +38,22 @@ Video
  │
  └─ Streams:
 ";
+
+#[test]
+fn parse_status_reads_audio_sinks() {
+    assert_eq!(
+        parse_sinks(WPCTL_STATUS),
+        vec![
+            (54, "USB Audio S/PDIF Output".to_string(), 0.58, false),
+            (
+                61,
+                "Navi 31 HDMI/DP Audio Digital Stereo (HDMI 2) [Odyssey Ark]".to_string(),
+                0.70,
+                true
+            ),
+        ]
+    );
+}
 
 #[test]
 fn parse_status_reads_sources() {
@@ -103,27 +120,37 @@ fn parse_mutes_rejects_garbage() {
 }
 
 #[test]
+fn parse_sink_mutes_and_muted_volume() {
+    let mutes = parse_mutes("Sink #54\n  Mute: yes\nSink #61\n  Mute: no\n");
+    assert_eq!(mutes.get(&54), Some(&true));
+    assert_eq!(mutes.get(&61), Some(&false));
+    let status = "Audio\n ├─ Sinks:\n │  *   54. Speakers [vol: 0.58 MUTED]\n";
+    assert_eq!(parse_sinks(status)[0], (54, "Speakers".into(), 0.58, true));
+}
+
+#[test]
 fn read_state_merges_mutes_by_id() {
-    // The merge logic lives in `read_state` (async, needs the CLIs);
-    // here we pin the join of the two parsed halves it performs.
-    let status = parse_status(WPCTL_STATUS);
     let mutes = parse_mutes(PACTL_SOURCES);
-    let sources: Vec<SourceInfo> = status
-        .into_iter()
-        .map(|(id, name, volume, is_default)| SourceInfo {
-            id,
-            name,
-            volume,
-            muted: mutes.get(&id).copied().unwrap_or(false),
-            is_default,
-        })
-        .collect();
-    let state = AudioState { sources };
-    let line = state.sources.iter().find(|s| s.id == 57).unwrap();
+    let sources = devices(parse_status(WPCTL_STATUS), Some(&mutes));
+    let line = sources.iter().find(|s| s.id == 57).unwrap();
     assert!(line.muted);
-    let mic = state.sources.iter().find(|s| s.id == 58).unwrap();
+    let mic = sources.iter().find(|s| s.id == 58).unwrap();
     assert!(!mic.muted);
     assert!(mic.is_default);
+    let sink_mutes = parse_mutes("Sink #54\n  Mute: yes\n");
+    let sinks = devices(parse_sinks(WPCTL_STATUS), Some(&sink_mutes));
+    assert!(sinks.iter().find(|sink| sink.id == 54).unwrap().muted);
+    assert!(!sinks.iter().find(|sink| sink.id == 61).unwrap().muted);
+}
+
+#[test]
+fn pins_are_shared_and_toggle_independently_by_direction() {
+    let name = "audio pin test device";
+    assert_eq!(super::pins::toggle(true, name), Some(true));
+    assert!(super::pins::snapshot().contains(&(true, name.into())));
+    assert!(!super::pins::snapshot().contains(&(false, name.into())));
+    assert_eq!(super::pins::toggle(true, name), Some(false));
+    assert!(!super::pins::snapshot().contains(&(true, name.into())));
 }
 
 #[test]
@@ -151,9 +178,34 @@ fn source_sorting_puts_default_first_then_name() {
             is_default: false,
         },
     ];
-    sort_sources(&mut sources);
+    sort_sources(&mut sources, &Default::default(), false);
     let names: Vec<&str> = sources.iter().map(|s| s.name.as_str()).collect();
     assert_eq!(names, vec!["Alpha Mic", "Beta Mic", "Zeta Mic"]);
+}
+
+#[test]
+fn pinned_devices_sort_first_within_their_direction() {
+    let mut sources = vec![
+        SourceInfo {
+            id: 1,
+            name: "Default".into(),
+            volume: 1.0,
+            muted: false,
+            is_default: true,
+        },
+        SourceInfo {
+            id: 2,
+            name: "Pinned".into(),
+            volume: 1.0,
+            muted: false,
+            is_default: false,
+        },
+    ];
+    let pinned = [(true, "Pinned".to_string())].into_iter().collect();
+    sort_sources(&mut sources, &pinned, false);
+    assert_eq!(sources[0].name, "Default");
+    sort_sources(&mut sources, &pinned, true);
+    assert_eq!(sources[0].name, "Pinned");
 }
 
 #[test]

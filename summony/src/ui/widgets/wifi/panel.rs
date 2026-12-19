@@ -38,7 +38,9 @@ pub(super) fn build_panel(main_view: bool) -> Panel {
         .orientation(gtk4::Orientation::Horizontal)
         .spacing(6)
         .build();
+    radio_row.add_css_class("wifi-power");
     let radio = gtk4::Switch::new();
+    radio.add_css_class("wifi-power-toggle");
     let radio_label = gtk4::Label::new(Some("Wi-Fi"));
     radio_row.append(&radio);
     radio_row.append(&radio_label);
@@ -67,10 +69,12 @@ pub(super) fn build_panel(main_view: bool) -> Panel {
         .spacing(4)
         .build();
     let pass_entry = gtk4::Entry::new();
+    pass_entry.add_css_class("wifi-password");
     pass_entry.set_visibility(false);
     pass_entry.set_placeholder_text(Some("Password (empty = open)"));
     pass_entry.set_hexpand(true);
     let connect_btn = gtk4::Button::with_label("Connect");
+    connect_btn.add_css_class("wifi-connect");
     pass_row.append(&pass_entry);
     pass_row.append(&connect_btn);
     pass_row.set_visible(false);

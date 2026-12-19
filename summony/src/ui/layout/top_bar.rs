@@ -41,6 +41,7 @@ pub(super) fn build_top_bar(
     let bell = gtk4::Button::builder().build();
     bell.add_css_class("bell");
     bell.update_property(&[Property::Label("Notifications")]);
+    bell.set_tooltip_text(Some("Notifications"));
     let bell_box = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Horizontal)
         .spacing(4)

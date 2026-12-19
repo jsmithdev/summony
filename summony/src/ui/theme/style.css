@@ -14,7 +14,7 @@
 .summony-window {
     /* Functional properties (override these to reskin). */
     --summony-accent: #cba6f7; /* Mauve   — selection, focus, badges */
-    --summony-radius: 12px;
+    --summony-radius: 28px;
     --summony-bg: #1e1e2e;     /* Base      — window background */
     --summony-surface: #313244;/* Surface0  — entry + panels */
     --summony-border: #45475a; /* Surface1  — borders */
@@ -62,7 +62,7 @@
 }
 
 .summony-card {
-    padding: 12px 16px;
+    padding: 16px 20px;
     background-color: var(--summony-bg);
     border: 1px solid var(--summony-border);
     border-radius: var(--summony-radius);
@@ -89,14 +89,14 @@
 
 /* Search entry: the launcher's focal point. */
 .summony-window .search-entry {
-    min-height: 40px;
-    padding-left: 12px;
-    padding-right: 12px;
-    border-radius: var(--summony-radius);
-    border-color: var(--summony-border);
+    min-height: 48px;
+    padding-left: 18px;
+    padding-right: 18px;
+    border-radius: 28px;
+    border: 1px solid transparent;
     background-color: var(--summony-surface);
     color: var(--summony-text);
-    font-size: 1.05em;
+    font-size: 1.1em;
 }
 
 .summony-window .search-entry:focus-within {
@@ -113,13 +113,13 @@
 }
 
 .summony-window .results > row {
-    border-radius: 8px;
-    padding: 4px 8px;
-    transition: background-color 120ms ease-out;
+    border-radius: 16px;
+    padding: 6px 12px;
+    transition: background-color 180ms ease-out;
 }
 
 .summony-window .results > row.activatable:hover {
-    background-color: rgba(205, 214, 244, 0.06); /* Text @ 6% */
+    background-color: rgba(205, 214, 244, 0.10); /* Text @ 10% */
 }
 
 /* Pastel accent → dark (Crust) text for contrast. */
@@ -132,7 +132,7 @@
    surfaces. */
 .summony-window .widget-panel {
     border: 1px solid var(--summony-border);
-    border-radius: 10px;
+    border-radius: 20px;
     background-color: var(--summony-surface);
 }
 
@@ -140,55 +140,87 @@
    hover tint. The flat row buttons stay transparent so the row's rounded
    hover shows through instead of the theme's square button hover. */
 .summony-window .widget-content list > row {
-    border-radius: 8px;
-    padding: 2px;
-    transition: background-color 120ms ease-out;
+    border-radius: 16px;
+    padding: 4px;
+    transition: background-color 180ms ease-out;
 }
 
 .summony-window .widget-content list > row.activatable:hover {
-    background-color: rgba(205, 214, 244, 0.06); /* Text @ 6% */
+    background-color: rgba(205, 214, 244, 0.10); /* Text @ 10% */
 }
 
 .summony-window .widget-content list button.flat:not(.media-selected) {
     background-color: transparent;
 }
 
-.summony-window .bluetooth-content {
+.summony-window .bluetooth-content,
+.summony-window .wifi-content,
+.summony-window .audio-content {
     padding: 4px;
 }
 
-.summony-window .bluetooth-title {
+.summony-window .bluetooth-title,
+.summony-window .wifi-title,
+.summony-window .audio-title,
+.summony-window .media-main-title {
     font-size: 1.2em;
     font-weight: bold;
 }
 
-.summony-window .wifi-title {
-    font-size: 1.2em;
-    font-weight: bold;
+.summony-window .wifi-list,
+.summony-window .media-list,
+.summony-window .notif-list {
+    background-color: transparent;
 }
 
-.summony-window .bluetooth-scan {
+.summony-window .bluetooth-scan,
+.summony-window .wifi-connect,
+.summony-window .notif-dismiss,
+.summony-window .notif-clear,
+.summony-window .media-prev,
+.summony-window .media-play,
+.summony-window .media-next {
     min-height: 28px;
-    padding: 2px 10px;
-    border-radius: 6px;
+    padding: 2px 12px;
+    border-radius: 20px;
 }
 
-.summony-window .bluetooth-power {
+.summony-window .bluetooth-power,
+.summony-window .wifi-power {
     margin-top: 4px;
-    padding: 4px 8px;
-    border-radius: 8px;
+    padding: 6px 10px;
+    border-radius: 16px;
     background-color: var(--summony-surface);
 }
 
-.summony-window .bluetooth-power-toggle {
+.summony-window .bluetooth-power-toggle,
+.summony-window .wifi-power-toggle {
     min-width: 32px;
     min-height: 16px;
 }
 
 .summony-window .bluetooth-power-toggle:checked,
-.summony-window .bluetooth-power-toggle.bluetooth-enabled {
+.summony-window .bluetooth-power-toggle.bluetooth-enabled,
+.summony-window .wifi-power-toggle:checked {
     background-color: var(--summony-accent);
     border-color: var(--summony-accent);
+}
+
+.summony-window .wifi-password {
+    border-radius: 16px;
+    background-color: var(--summony-surface);
+    color: var(--summony-text);
+}
+
+.summony-window .wifi-password:focus-within {
+    border-color: var(--summony-accent);
+    outline-color: var(--summony-accent);
+}
+
+.summony-window .wifi-row,
+.summony-window .media-row {
+    padding: 6px 10px;
+    border-radius: 14px;
 }
 
 .summony-window .bluetooth-icon {
@@ -207,7 +239,8 @@
     background-color: transparent;
 }
 
-.summony-window .bluetooth-section {
+.summony-window .bluetooth-section,
+.summony-window .audio-section {
     padding: 8px 6px 3px;
     color: var(--summony-cp-subtext0);
     font-size: 0.9em;
@@ -226,26 +259,19 @@
     min-width: 32px;
     min-height: 32px;
     padding: 4px;
+    border-radius: 20px;
     color: var(--summony-text);
     opacity: 0.72;
 }
 
-.summony-window .bluetooth-pinned {
+.summony-window .bluetooth-pinned,
+.summony-window .audio-pinned {
     color: var(--summony-accent);
     opacity: 1;
 }
 
 .summony-window .bluetooth-menu-item {
     padding: 6px 10px;
-}
-
-.summony-window .audio-content {
-    padding: 4px;
-}
-
-.summony-window .audio-title {
-    font-size: 1.2em;
-    font-weight: bold;
 }
 
 .summony-window .audio-icon {
@@ -280,6 +306,7 @@
     min-width: 32px;
     min-height: 32px;
     padding: 4px;
+    border-radius: 20px;
     color: var(--summony-text);
     opacity: 0.72;
 }
@@ -302,10 +329,10 @@
     /* the row itself is transparent over the top bar */
 }
 .summony-window .workspace {
-    min-width: 22px;
-    min-height: 20px;
-    padding: 0 4px;
-    border-radius: 6px;
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0 5px;
+    border-radius: 14px;
     background-color: transparent;
     color: var(--summony-cp-subtext1);
     font-size: 0.8em;
@@ -314,14 +341,15 @@
     background-color: rgba(205, 214, 244, 0.08);
 }
 .summony-window .workspace.active {
-    color: var(--summony-accent);
+    background-color: var(--summony-accent);
+    color: var(--summony-cp-crust);
     font-weight: bold;
 }
 .summony-window .workspace.empty {
     color: var(--summony-cp-overlay0);
 }
 .summony-window .workspace.empty.active {
-    color: var(--summony-accent);
+    color: var(--summony-cp-crust);
 }
 
 /* App actions sit directly on the launcher surface, without a separate
@@ -332,7 +360,7 @@ popover.item-menu-popover.background {
     background-color: var(--summony-surface);
     color: #cdd6f4;
     border: none;
-    border-radius: 12px;
+    border-radius: 20px;
     box-shadow: none;
     padding: 1px;
 }
@@ -347,7 +375,7 @@ popover.item-menu-popover > contents {
     padding: 0;
 }
 .item-menu.boxed-list {
-    border-radius: 12px;
+    border-radius: 18px;
 }
 .item-menu.boxed-list > row:first-child {
     border-top-left-radius: 12px;
@@ -377,7 +405,7 @@ popover.hotkeys-popover.background {
     background-color: var(--summony-surface);
     color: var(--summony-text);
     border: none;
-    border-radius: 12px;
+    border-radius: 20px;
     box-shadow: none;
     padding: 8px;
 }
@@ -414,7 +442,7 @@ popover.hotkeys-popover > contents {
 /* Settings bottom sheet: slides up from the bottom of the main area. */
 .summony-window .settings-sheet {
     margin: 8px;
-    padding: 10px 12px;
+    padding: 16px;
     border: 1px solid var(--summony-border);
     border-radius: var(--summony-radius);
     background-color: var(--summony-surface);
@@ -427,6 +455,7 @@ popover.hotkeys-popover > contents {
     min-width: 24px;
     min-height: 24px;
     padding: 2px;
+    border-radius: 16px;
 }
 .summony-window .settings-content {
     margin-top: 4px;
@@ -441,10 +470,11 @@ popover.hotkeys-popover > contents {
     min-height: 20px;
 }
 .summony-window .settings-gear {
-    min-width: 26px;
-    min-height: 26px;
-    padding: 2px;
-    opacity: 0.72;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 4px;
+    border-radius: 20px;
+    opacity: 0.8;
 }
 .summony-window .settings-gear:hover {
     opacity: 1;
@@ -467,10 +497,6 @@ popover.hotkeys-popover > contents {
 .summony-window .media-main {
     min-height: 360px;
 }
-.summony-window .media-main-title {
-    font-size: 1.1em;
-    font-weight: bold;
-}
 .summony-window .media-main-art {
     border-radius: 9999px;
     background-color: var(--summony-surface);
@@ -492,11 +518,18 @@ popover.hotkeys-popover > contents {
     border-radius: 9999px;
     background-color: rgba(205, 214, 244, 0.10);
 }
+.summony-window .media-main-control:hover {
+    background-color: rgba(205, 214, 244, 0.18);
+}
 .summony-window .media-main-play {
     min-width: 72px;
     min-height: 72px;
     background-color: var(--summony-accent);
     color: var(--summony-cp-crust);
+}
+.summony-window .media-main-play:hover {
+    background-color: var(--summony-accent);
+    opacity: 0.85;
 }
 .summony-window .media-main-list {
     background-color: transparent;

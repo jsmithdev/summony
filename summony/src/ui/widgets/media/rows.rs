@@ -1,12 +1,42 @@
 //! Player-row rendering (D10): rebuilds the GTK player rows (main
 //! thread only).
 
+use std::cell::RefCell;
 use std::sync::Arc;
 
 use gtk4::prelude::*;
 
 use super::mpris::PlayerInfo;
-use super::{Action, MediaInner};
+use super::state::{Action, MediaInner};
+
+/// The fields shown in a player row; compared to detect row changes (D10).
+pub(super) type RowKey = (String, String, String, String, String);
+
+/// The rendered-row key for a player (D10).
+pub(super) fn row_key(p: &PlayerInfo) -> RowKey {
+    (
+        p.bus_name.clone(),
+        p.identity.clone(),
+        p.status.clone(),
+        p.title.clone(),
+        p.artist.clone(),
+    )
+}
+
+/// Rebuild the player rows when they differ from `players` (D10).
+pub(super) fn refresh_rows(
+    list: &gtk4::ListBox,
+    last_rendered: &RefCell<Vec<RowKey>>,
+    players: &[PlayerInfo],
+    selected: Option<&str>,
+    inner: Arc<MediaInner>,
+) {
+    if !rows_changed(&last_rendered.borrow(), players) {
+        return;
+    }
+    rebuild_rows(list, players, selected, inner);
+    *last_rendered.borrow_mut() = players.iter().map(row_key).collect();
+}
 
 /// Rebuild the player rows (main thread only).
 pub(super) fn rebuild_rows(
@@ -60,10 +90,7 @@ pub(super) fn rebuild_rows(
 }
 
 /// Whether the rendered rows differ from the new state (D10).
-pub(super) fn rows_changed(
-    last: &[(String, String, String, String, String)],
-    now: &[PlayerInfo],
-) -> bool {
+pub(super) fn rows_changed(last: &[RowKey], now: &[PlayerInfo]) -> bool {
     if last.len() != now.len() {
         return true;
     }
