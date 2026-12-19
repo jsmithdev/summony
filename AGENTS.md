@@ -30,5 +30,5 @@ A task is done when all of the following hold:
 ## Rules
 - Keep changes minimal and consistent with the existing codebase.
 - Verify after every change: run the build/test commands above before starting the next task.
-- if tno tests need ran and build passes, commit all changes
+- if no tests need ran and build passes, commit all changes
 <!-- aboot:end -->
