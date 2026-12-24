@@ -8,7 +8,8 @@
   - Both kinds → ask which mode the session is in before touching `.aboot/BOARD.md`.
 - Maintain `.aboot/BOARD.md` as a checkbox list of remaining tasks.
 - one agent, not including sub agents, should work on one item at a time, in order, and check it off in `.aboot/BOARD.md` prior to working another item.
-- Any non-obvious decisions should be recorded in `.aboot/DECISIONS.md`.
+- Any non-obvious decisions should be recorded in `.aboot/DECISIONS.md` as a one-line note; the full rationale is archived in `.aboot/DECISIONS_ARCHIVE.md`.
+- `.aboot/DECISIONS.md` and `.aboot/SESSIONS.md` can grow large — grep them for the area you need instead of reading a file whole.
 
 ## Project Facts
 - Name: summony
