@@ -1,4 +1,6 @@
+use std::cell::Cell;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use glib::subclass::prelude::*;
 use gtk4::prelude::*;
@@ -191,7 +193,9 @@ pub(super) fn show_actions_popover(anchor: &gtk4::Widget, actions: Vec<ItemActio
     menu.set_hexpand(true);
     menu.set_halign(gtk4::Align::Fill);
     let popover_weak = popover.downgrade();
-    let mut first_button: Option<gtk4::Button> = None;
+    let buttons: Rc<std::cell::RefCell<Vec<gtk4::Button>>> =
+        Rc::new(std::cell::RefCell::new(Vec::new()));
+    let selected = Rc::new(Cell::new(0usize));
     for ItemAction { label, action } in actions {
         let label_widget = gtk4::Label::new(Some(&label));
         label_widget.set_xalign(0.0);
@@ -200,9 +204,6 @@ pub(super) fn show_actions_popover(anchor: &gtk4::Widget, actions: Vec<ItemActio
         button.add_css_class("flat");
         button.set_hexpand(true);
         button.set_halign(gtk4::Align::Fill);
-        if first_button.is_none() {
-            first_button = Some(button.clone());
-        }
         let popover_weak = popover_weak.clone();
         button.connect_clicked(move |_| {
             if let Some(popover) = popover_weak.upgrade() {
@@ -212,6 +213,7 @@ pub(super) fn show_actions_popover(anchor: &gtk4::Widget, actions: Vec<ItemActio
             later(move |s| s.ui.activate_action(&action));
         });
         menu.append(&button);
+        buttons.borrow_mut().push(button);
     }
     popover.set_child(Some(&menu));
     let popover_weak = popover.downgrade();
@@ -221,10 +223,66 @@ pub(super) fn show_actions_popover(anchor: &gtk4::Widget, actions: Vec<ItemActio
         }
     });
     popover.popup();
-    // The popover's autohide focus lands on the (focusable) list box, which
-    // ignores Enter; focus the first option so Enter and the arrow keys
-    // behave the same as clicking it.
-    if let Some(button) = first_button {
+
+    // Popovers normally focus their first focusable child, but the GTK4
+    // ListBox may consume Enter without activating a button. Handle the
+    // menu keys explicitly so Return/Enter and arrow navigation work.
+    let keys = gtk4::EventControllerKey::new();
+    keys.set_propagation_phase(gtk4::PropagationPhase::Capture);
+    let buttons_for_keys = buttons.clone();
+    let selected_for_keys = selected.clone();
+    let popover_for_keys = popover.downgrade();
+    keys.connect_key_pressed(move |_controller, keyval, _code, _state| match keyval {
+        gtk4::gdk::Key::Up => {
+            let buttons = buttons_for_keys.borrow();
+            if buttons.is_empty() {
+                return glib::Propagation::Proceed;
+            }
+            let next = if selected_for_keys.get() == 0 {
+                buttons.len() - 1
+            } else {
+                selected_for_keys.get() - 1
+            };
+            selected_for_keys.set(next);
+            if let Some(button) = buttons.get(next) {
+                button.grab_focus();
+            }
+            glib::Propagation::Stop
+        }
+        gtk4::gdk::Key::Down => {
+            let buttons = buttons_for_keys.borrow();
+            if buttons.is_empty() {
+                return glib::Propagation::Proceed;
+            }
+            let next = (selected_for_keys.get() + 1) % buttons.len();
+            selected_for_keys.set(next);
+            if let Some(button) = buttons.get(next) {
+                button.grab_focus();
+            }
+            glib::Propagation::Stop
+        }
+        gtk4::gdk::Key::Return | gtk4::gdk::Key::KP_Enter => {
+            let buttons = buttons_for_keys.borrow();
+            let focused = buttons
+                .iter()
+                .find(|button| button.has_focus())
+                .or_else(|| buttons.get(selected_for_keys.get()));
+            if let Some(button) = focused {
+                button.emit_clicked();
+            }
+            glib::Propagation::Stop
+        }
+        gtk4::gdk::Key::Escape => {
+            if let Some(popover) = popover_for_keys.upgrade() {
+                popover.popdown();
+            }
+            glib::Propagation::Stop
+        }
+        _ => glib::Propagation::Proceed,
+    });
+    popover.add_controller(keys);
+
+    if let Some(button) = buttons.borrow().first() {
         button.grab_focus();
     }
 }

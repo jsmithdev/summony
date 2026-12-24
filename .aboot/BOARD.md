@@ -2,6 +2,8 @@
 
 ## NOW
 
+[ ] - clean up material design 3 emotion redesign of workspaces in @topbar
+
 ## NEXT
 
 ## LATER

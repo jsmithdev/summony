@@ -31,20 +31,11 @@ impl UiController {
         );
     }
 
-    /// The bottom-bar arrow-nav hint only applies to the search view
-    /// (↑↓ moves the results selection); hide it in the other views.
-    pub(super) fn sync_nav_hint(&self) {
-        if let Some(layout) = self.layout.as_ref() {
-            layout.nav_hint.set_visible(self.view == View::Apps);
-        }
-    }
-
     /// Switch the stack's visible child; GtkStack runs the slide on the
     /// frame clock (a transform — no per-frame re-layout). The target
     /// child is already visible during the transition, so focus moves
     /// with it now.
     fn start_view_transition(&mut self, name: &'static str, delta: i32) {
-        self.sync_nav_hint();
         let Some(layout) = self.layout.as_ref() else {
             return;
         };

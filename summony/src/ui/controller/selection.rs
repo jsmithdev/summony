@@ -60,6 +60,7 @@ impl UiController {
         if let Some(layout) = self.layout.as_mut() {
             layout.search_entry.set_text("");
         }
+        self.set_searching(false);
         self.begin_close();
         self.search.state.clear();
         self.search.last_query = None;

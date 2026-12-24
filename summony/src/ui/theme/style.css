@@ -1,7 +1,12 @@
 /*
  * summony default theme (D6) — embedded fallback.
  *
- * Catppuccin Mocha (catppuccin.com/palette).
+ * Catppuccin Mocha (catppuccin.com/palette), layered the way Material
+ * Design 3 layers surfaces: the card sits on Mantle, widget panels step
+ * up to Base, and fields, popovers, and the settings sheet sit one step
+ * higher (Surface0). Selection, the active workspace, and the selected
+ * media row use the accent tonally (a 22% tint) instead of a full fill,
+ * so the selected item reads clearly without overpowering the list.
  *
  * Override with ~/.config/summony/style.css (or set `style_path` in
  * config.toml). The user file loads at a higher CSS priority, so any rule
@@ -13,12 +18,16 @@
 
 .summony-window {
     /* Functional properties (override these to reskin). */
-    --summony-accent: #cba6f7; /* Mauve   — selection, focus, badges */
+    --summony-accent: #cba6f7;        /* Mauve    — selection, focus, badges */
+    --summony-on-accent: #11111b;     /* Crust    — text on filled accent */
     --summony-radius: 28px;
-    --summony-bg: #1e1e2e;     /* Base      — window background */
-    --summony-surface: #313244;/* Surface0  — entry + panels */
-    --summony-border: #45475a; /* Surface1  — borders */
-    --summony-text: #cdd6f4;   /* Text      — light lavender */
+    --summony-bg: #181825;            /* Mantle   — the card */
+    --summony-surface: #1e1e2e;       /* Base     — widget panels */
+    --summony-surface-high: #313244;  /* Surface0 — entry, popovers, sheet */
+    --summony-border: #45475a;        /* Surface1 — borders */
+    --summony-text: #cdd6f4;          /* Text     — primary text */
+    --summony-text-secondary: #bac2de; /* Subtext1 — secondary text */
+    --summony-text-hint: #a6adc8;     /* Subtext0 — hints, placeholders */
 
     /* Full Catppuccin Mocha palette. */
     --summony-cp-rosewater: #f5e0dc;
@@ -48,10 +57,8 @@
     --summony-cp-mantle: #181825;
     --summony-cp-crust: #11111b;
 
-    /* Self-contained dark theme: text color and color-scheme are set here
-       so the window reads correctly no matter which GTK theme the desktop
-       uses. `color-scheme` is ignored by GTK < 4.10. */
-    color-scheme: dark;
+    /* Self-contained dark theme: the text color is set here so the window
+       reads correctly no matter which GTK theme the desktop uses. */
     color: var(--summony-text);
     background-color: transparent;
 }
@@ -64,7 +71,7 @@
 .summony-card {
     padding: 16px 20px;
     background-color: var(--summony-bg);
-    border: 1px solid var(--summony-border);
+    border: 1px solid color-mix(in srgb, var(--summony-border) 65%, transparent);
     border-radius: var(--summony-radius);
 }
 
@@ -87,49 +94,176 @@
     background-color: var(--summony-scrim);
 }
 
-/* Search entry: the launcher's focal point. */
+/* Search entry: the launcher's focal point. A full pill on the highest
+   surface; focus is a 2px accent ring (no `transition` here — the iris
+   stylesheet owns the entry's transform transition). */
 .summony-window .search-entry {
     min-height: 48px;
-    padding-left: 18px;
-    padding-right: 18px;
-    border-radius: 28px;
+    padding-left: 20px;
+    padding-right: 20px;
+    border-radius: 9999px;
     border: 1px solid transparent;
-    background-color: var(--summony-surface);
+    background-color: var(--summony-surface-high);
     color: var(--summony-text);
     font-size: 1.1em;
+    -gtk-icon-size: 20px;
 }
 
 .summony-window .search-entry:focus-within {
+    outline-width: 2px;
+    outline-style: solid;
     outline-color: var(--summony-accent);
-    border-color: var(--summony-accent);
 }
 
 /* Results list: transparent over the window surface; rows are rounded
-   with a hover tint and an accent selection. The list never takes focus
-   (the entry does), so without the explicit selection rule the theme's
-   unfocused gray would be what the user sees. */
+   with a hover tint and a tonal accent selection. The list never takes
+   focus (the entry does), so without the explicit selection rule the
+   theme's unfocused gray would be what the user sees. */
 .summony-window .results {
     background-color: transparent;
 }
 
 .summony-window .results > row {
     border-radius: 16px;
-    padding: 6px 12px;
+    padding: 8px 12px;
     transition: background-color 180ms ease-out;
 }
 
 .summony-window .results > row.activatable:hover {
-    background-color: rgba(205, 214, 244, 0.10); /* Text @ 10% */
+    background-color: color-mix(in srgb, var(--summony-text) 8%, transparent);
 }
 
-/* Pastel accent → dark (Crust) text for contrast. */
+/* Tonal selection (MD3 secondary container): a 22% accent tint keeps the
+   selected row unmistakable without the old full-fill's weight. */
 .summony-window .results > row:selected {
+    background-color: color-mix(in srgb, var(--summony-accent) 22%, transparent);
+}
+.summony-window .results > row:selected .result-title {
+    color: var(--summony-accent);
+}
+.summony-window .results > row:selected .result-subtitle {
+    color: color-mix(in srgb, var(--summony-accent) 65%, var(--summony-text));
+}
+.summony-window .results > row:selected .result-icon {
+    color: var(--summony-accent);
+}
+
+.summony-window .result-title {
+    font-weight: 500;
+}
+.summony-window .result-subtitle {
+    font-size: 0.85em;
+    color: var(--summony-text-hint);
+}
+.summony-window .result-icon {
+    color: var(--summony-text-secondary);
+}
+
+/* Results area: dims while a query is running (the `searching` class is
+   toggled by the controller), so partial results read as "loading". */
+.summony-window .results-area {
+    transition: opacity 120ms ease-out;
+}
+.summony-window .results-area.searching {
+    opacity: 0.55;
+}
+
+/* Empty state: a faint search icon over the hint text. */
+.summony-window .empty-state image {
+    -gtk-icon-size: 28px;
+    color: var(--summony-text-secondary);
+    opacity: 0.4;
+}
+.summony-window .empty-state label {
+    color: var(--summony-text-hint);
+    font-size: 0.95em;
+}
+
+/* Thin, quiet scrollbars (results list, workspace row). */
+.summony-window scrollbar {
+    background-color: transparent;
+    border: none;
+}
+.summony-window scrollbar slider {
+    background-color: color-mix(in srgb, var(--summony-text) 18%, transparent);
+    border-radius: 9999px;
+    min-width: 6px;
+    min-height: 6px;
+    border: none;
+}
+.summony-window scrollbar slider:hover {
+    background-color: color-mix(in srgb, var(--summony-text) 30%, transparent);
+}
+
+/* Top bar: the clock is the quiet anchor; the bell is a comfortable
+   32px icon button. */
+.summony-window .clock {
+    font-size: 1.05em;
+    font-weight: 600;
+}
+.summony-window .bell {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 4px;
+    border-radius: 16px;
+    background-color: transparent;
+}
+.summony-window .bell:hover {
+    background-color: color-mix(in srgb, var(--summony-text) 8%, transparent);
+}
+.summony-window .bell image {
+    -gtk-icon-size: 18px;
+}
+
+/* Unread-notification badge on the top-bar bell. */
+.summony-window .bell-badge {
     background-color: var(--summony-accent);
-    color: var(--summony-cp-crust);
+    color: var(--summony-on-accent);
+    border-radius: 999px;
+    padding: 1px 6px;
+    font-size: 0.75em;
+    font-weight: bold;
+}
+
+/* Hyprland workspace row: it owns the left side of the top bar. GTK4 CSS
+   has no max-height and no percentage sizing, so the row's stretch and
+   the scroller's bounds come from the widget flags (halign/hexpand). */
+.summony-window .workspaces-scroll {
+    min-width: 240px;
+}
+.summony-window .workspaces {
+    min-height: 36px;
+}
+.summony-window .workspace {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0 4px;
+    border: none;
+    border-radius: 18px;
+    background-color: transparent;
+    color: var(--summony-text-secondary);
+    font-size: 0.8em;
+    transition: background-color 120ms ease;
+}
+.summony-window .workspace:hover {
+    background-color: color-mix(in srgb, var(--summony-text) 8%, transparent);
+}
+.summony-window .workspace:active {
+    background-color: color-mix(in srgb, var(--summony-text) 12%, transparent);
+}
+.summony-window .workspace.active,
+.summony-window .workspace.empty.active {
+    background-color: color-mix(in srgb, var(--summony-accent) 22%, transparent);
+    color: var(--summony-accent);
+    font-weight: bold;
+}
+.summony-window .workspace.empty {
+    color: var(--summony-cp-overlay0);
+    font-size: 1em;
 }
 
 /* Widget panels (sidebar docks + main-view widgets): bordered, rounded
-   surfaces. */
+   surfaces one step above the card. */
 .summony-window .widget-panel {
     border: 1px solid var(--summony-border);
     border-radius: 20px;
@@ -146,7 +280,7 @@
 }
 
 .summony-window .widget-content list > row.activatable:hover {
-    background-color: rgba(205, 214, 244, 0.10); /* Text @ 10% */
+    background-color: color-mix(in srgb, var(--summony-text) 8%, transparent);
 }
 
 .summony-window .widget-content list button.flat:not(.media-selected) {
@@ -163,7 +297,7 @@
 .summony-window .wifi-title,
 .summony-window .audio-title,
 .summony-window .media-main-title {
-    font-size: 1.2em;
+    font-size: 1.05em;
     font-weight: bold;
 }
 
@@ -190,7 +324,7 @@
     margin-top: 4px;
     padding: 6px 10px;
     border-radius: 16px;
-    background-color: var(--summony-surface);
+    background-color: var(--summony-surface-high);
 }
 
 .summony-window .bluetooth-power-toggle,
@@ -207,13 +341,15 @@
 }
 
 .summony-window .wifi-password {
-    border-radius: 16px;
-    background-color: var(--summony-surface);
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    background-color: var(--summony-surface-high);
     color: var(--summony-text);
 }
 
 .summony-window .wifi-password:focus-within {
-    border-color: var(--summony-accent);
+    outline-width: 2px;
+    outline-style: solid;
     outline-color: var(--summony-accent);
 }
 
@@ -242,8 +378,8 @@
 .summony-window .bluetooth-section,
 .summony-window .audio-section {
     padding: 8px 6px 3px;
-    color: var(--summony-cp-subtext0);
-    font-size: 0.9em;
+    color: var(--summony-text-hint);
+    font-size: 0.85em;
     font-weight: bold;
 }
 
@@ -316,53 +452,22 @@
     opacity: 1;
 }
 
-/* The selected media player row. */
+/* The selected media player row: the same tonal accent as a selected
+   result. */
 .summony-window .media-selected {
-    background-color: var(--summony-accent);
-    color: var(--summony-cp-crust);
+    background-color: color-mix(in srgb, var(--summony-accent) 22%, transparent);
+    color: var(--summony-text);
 }
 
-/* Hyprland workspace row: flat, uncolored numbers; the focused
-   workspace is highlighted (accent + bold), the trailing empty slot is
-   faint. */
-.summony-window .workspaces {
-    /* the row itself is transparent over the top bar */
-}
-.summony-window .workspace {
-    min-width: 28px;
-    min-height: 28px;
-    padding: 0 5px;
-    border-radius: 14px;
-    background-color: transparent;
-    color: var(--summony-cp-subtext1);
-    font-size: 0.8em;
-}
-.summony-window .workspace:hover {
-    background-color: rgba(205, 214, 244, 0.08);
-}
-.summony-window .workspace.active {
-    background-color: var(--summony-accent);
-    color: var(--summony-cp-crust);
-    font-weight: bold;
-}
-.summony-window .workspace.empty {
-    color: var(--summony-cp-overlay0);
-}
-.summony-window .workspace.empty.active {
-    color: var(--summony-cp-crust);
-}
-
-/* App actions sit directly on the launcher surface, without a separate
-   tooltip-like popover bubble. */
-
+/* App actions sit in an elevated menu popover (MD3 menu surface). */
 popover.item-menu-popover,
 popover.item-menu-popover.background {
-    background-color: var(--summony-surface);
-    color: #cdd6f4;
-    border: none;
+    background-color: var(--summony-surface-high);
+    color: var(--summony-text);
+    border: 1px solid var(--summony-border);
     border-radius: 20px;
-    box-shadow: none;
-    padding: 1px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+    padding: 4px;
 }
 popover.item-menu-popover > contents {
     background-color: transparent;
@@ -392,21 +497,21 @@ popover.item-menu-popover > contents {
     min-height: 36px;
     padding: 4px 10px;
     background-color: transparent;
-    color: #cdd6f4;
+    color: var(--summony-text);
 }
 .item-menu button.flat:hover {
-    background-color: rgba(205, 214, 244, 0.12);
+    background-color: color-mix(in srgb, var(--summony-text) 12%, transparent);
 }
 
 /* Search prefix hotkeys popover (opened by clicking the footer's mode
-   label). */
+   label): the same elevated surface as the item menu. */
 popover.hotkeys-popover,
 popover.hotkeys-popover.background {
-    background-color: var(--summony-surface);
+    background-color: var(--summony-surface-high);
     color: var(--summony-text);
-    border: none;
+    border: 1px solid var(--summony-border);
     border-radius: 20px;
-    box-shadow: none;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
     padding: 8px;
 }
 popover.hotkeys-popover > contents {
@@ -427,70 +532,79 @@ popover.hotkeys-popover > contents {
     color: var(--summony-accent);
 }
 .hotkey-desc {
-    color: var(--summony-cp-subtext1);
+    color: var(--summony-text-secondary);
 }
 
-/* Unread-notification badge on the top-bar bell. */
-.summony-window .bell-badge {
-    background-color: var(--summony-accent);
-    color: var(--summony-cp-crust);
-    border-radius: 999px;
-    padding: 1px 6px;
-    font-size: 0.85em;
-}
-
-/* Settings bottom sheet: slides up from the bottom of the main area. */
+/* Settings bottom sheet: slides up from the bottom of the main area;
+   an elevated surface (border + shadow) above the card. */
 .summony-window .settings-sheet {
     margin: 8px;
     padding: 16px;
     border: 1px solid var(--summony-border);
-    border-radius: var(--summony-radius);
-    background-color: var(--summony-surface);
+    border-radius: 20px;
+    background-color: var(--summony-surface-high);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
 }
 .summony-window .settings-title {
     font-weight: bold;
     font-size: 1.05em;
 }
 .summony-window .settings-close {
-    min-width: 24px;
-    min-height: 24px;
-    padding: 2px;
-    border-radius: 16px;
+    min-width: 28px;
+    min-height: 28px;
+    padding: 4px;
+    border-radius: 14px;
 }
 .summony-window .settings-content {
     margin-top: 4px;
 }
 .summony-window .settings-row-label {
-    color: var(--summony-cp-subtext1);
+    color: var(--summony-text-secondary);
     min-width: 64px;
 }
 
-/* Settings gear in the bottom-right corner. */
+/* Bottom bar: the settings gear only (the key hints live in each view's
+   footer). The gear is a comfortable 36px icon button. */
 .summony-window .bottom-bar {
-    min-height: 20px;
+    min-height: 36px;
 }
 .summony-window .settings-gear {
-    min-width: 32px;
-    min-height: 32px;
-    padding: 4px;
-    border-radius: 20px;
-    opacity: 0.8;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 8px;
+    border-radius: 18px;
+    -gtk-icon-size: 20px;
+    background-color: transparent;
+    color: var(--summony-text-secondary);
 }
 .summony-window .settings-gear:hover {
-    opacity: 1;
+    background-color: color-mix(in srgb, var(--summony-text) 8%, transparent);
+    color: var(--summony-text);
+}
+
+/* Footer key hints (search view + widget views): small, quiet, but
+   legible — the mode name is a touch stronger than the hint text. */
+.summony-window .key-hints {
+    font-size: 0.8em;
+}
+.summony-window .key-hints label {
+    color: var(--summony-text-hint);
+}
+.summony-window .key-hints .mode-label {
+    color: var(--summony-text-secondary);
+    font-weight: 600;
 }
 
 /* Footer mode label ("Apps"/"Files"/…): clickable, opens the search
    prefix hotkeys popover. The negative margin keeps the text aligned
    with the footer edge despite the hover padding. */
 .summony-window .mode-label {
-    cursor: pointer;
     padding: 1px 6px;
     margin-left: -6px;
     border-radius: 6px;
 }
 .summony-window .mode-label:hover {
-    background-color: rgba(205, 214, 244, 0.08);
+    background-color: color-mix(in srgb, var(--summony-text) 8%, transparent);
 }
 
 /* Full media main view. */
@@ -499,7 +613,7 @@ popover.hotkeys-popover > contents {
 }
 .summony-window .media-main-art {
     border-radius: 9999px;
-    background-color: var(--summony-surface);
+    background-color: var(--summony-surface-high);
 }
 .summony-window .media-main-source {
     color: var(--summony-accent);
@@ -510,25 +624,25 @@ popover.hotkeys-popover > contents {
     font-weight: bold;
 }
 .summony-window .media-main-artist {
-    color: var(--summony-cp-subtext1);
+    color: var(--summony-text-secondary);
 }
 .summony-window .media-main-control {
     min-width: 52px;
     min-height: 52px;
     border-radius: 9999px;
-    background-color: rgba(205, 214, 244, 0.10);
+    background-color: color-mix(in srgb, var(--summony-text) 10%, transparent);
 }
 .summony-window .media-main-control:hover {
-    background-color: rgba(205, 214, 244, 0.18);
+    background-color: color-mix(in srgb, var(--summony-text) 18%, transparent);
 }
 .summony-window .media-main-play {
     min-width: 72px;
     min-height: 72px;
+    border-radius: 9999px;
     background-color: var(--summony-accent);
-    color: var(--summony-cp-crust);
+    color: var(--summony-on-accent);
 }
 .summony-window .media-main-play:hover {
-    background-color: var(--summony-accent);
     opacity: 0.85;
 }
 .summony-window .media-main-list {

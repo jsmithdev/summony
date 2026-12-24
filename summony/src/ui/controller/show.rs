@@ -61,7 +61,6 @@ impl UiController {
             // entry here too (the map handler covers fresh shows).
             layout.search_entry.grab_focus();
         }
-        self.sync_nav_hint();
         self.run_pending_query(true);
         Response::ok()
     }

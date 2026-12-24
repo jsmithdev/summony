@@ -41,10 +41,12 @@ impl UiController {
         }
         let Some(engine) = self.search.engine.engine() else {
             self.search.state.clear();
+            self.set_searching(false);
             self.sync_model();
             return;
         };
         self.search.state.begin_query();
+        self.set_searching(true);
         self.search.generation = self.search.generation.wrapping_add(1);
         let generation = self.search.generation;
         self.search.last_query = Some(text.clone());
@@ -66,9 +68,24 @@ impl UiController {
         }
         match event {
             EngineEvent::Batch { items, .. } => self.search.state.merge_batch(items),
-            EngineEvent::Done => self.search.state.done(),
+            EngineEvent::Done => {
+                self.search.state.done();
+                self.set_searching(false);
+            }
         }
         self.sync_model();
+    }
+
+    /// Dim the results area while a query is running, so partial results
+    /// read as "loading" instead of a settled list.
+    pub(super) fn set_searching(&self, on: bool) {
+        if let Some(layout) = self.layout.as_ref() {
+            if on {
+                layout.results_area.add_css_class("searching");
+            } else {
+                layout.results_area.remove_css_class("searching");
+            }
+        }
     }
 
     pub(super) fn sync_model(&mut self) {

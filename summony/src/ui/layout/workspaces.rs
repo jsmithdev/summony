@@ -1,3 +1,4 @@
+use gtk4::accessible::Property;
 use gtk4::prelude::*;
 
 use super::Layout;
@@ -20,6 +21,8 @@ impl Layout {
             }
             let id = ws.id;
             button.connect_clicked(move |_| crate::hyprland::dispatch_workspace(id));
+            button.update_property(&[Property::Label(&format!("Workspace {}", ws.id))]);
+            button.set_tooltip_text(Some(&format!("Switch to workspace {}", ws.id)));
             self.workspaces_row.append(&button);
         }
         // The trailing empty slot: the next workspace to open (the
@@ -41,6 +44,8 @@ impl Layout {
             empty.add_css_class("active");
         }
         empty.connect_clicked(move |_| crate::hyprland::dispatch_workspace(target));
+        empty.update_property(&[Property::Label(&format!("Empty workspace slot {}", target))]);
+        empty.set_tooltip_text(Some(&format!("Switch to workspace {}", target)));
         self.workspaces_row.append(&empty);
     }
 }

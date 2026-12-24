@@ -76,10 +76,9 @@ pub(super) struct Layout {
     pub(super) clock_12h_radio: gtk4::CheckButton,
     pub(super) clock_24h_radio: gtk4::CheckButton,
     pub(super) mode_label: gtk4::Label,
-    /// Arrow-nav hint centered in the bottom bar, to the left of the
-    /// settings gear; shown only in the search view (↑↓ moves the
-    /// results selection there).
-    pub(super) nav_hint: gtk4::Label,
+    /// The search view's results area (scroller + empty state); the
+    /// `searching` class dims it while a query is running.
+    pub(super) results_area: gtk4::Box,
     pub(super) left_dock: gtk4::Box,
     pub(super) right_dock: gtk4::Box,
     pub(super) left_revealer: gtk4::Revealer,

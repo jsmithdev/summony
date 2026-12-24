@@ -44,7 +44,7 @@ pub fn build(
     middle_overlay.add_overlay(&settings_revealer);
     root.append(&middle_overlay);
 
-    let (bottom_bar, nav_hint) = bottom_bar::build_bottom_bar();
+    let bottom_bar = bottom_bar::build_bottom_bar();
     root.append(&bottom_bar);
 
     window.set_child(Some(&root));
@@ -90,7 +90,7 @@ pub fn build(
         clock_12h_radio,
         clock_24h_radio,
         mode_label: middle.mode_label,
-        nav_hint,
+        results_area: middle.results_area,
         left_dock: middle.left_dock,
         right_dock: middle.right_dock,
         left_revealer: middle.left_revealer,

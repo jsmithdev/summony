@@ -233,6 +233,27 @@ mod tests {
         assert!(DEFAULT_STYLE.contains("--summony-scrim"));
     }
 
+    /// The default sheet must parse cleanly on the system GTK: any
+    /// unsupported property or value (e.g. a `font-weight` the parser
+    /// rejects) is reported through the `parsing-error` signal, not
+    /// returned by `load_from_data`.
+    #[test]
+    fn default_style_has_no_parse_errors() {
+        if gtk4::init().is_err() {
+            eprintln!("skipping: GTK unavailable (headless)");
+            return;
+        }
+        let provider = gtk4::CssProvider::new();
+        let errors = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let captured = errors.clone();
+        provider.connect_parsing_error(move |_provider, _section, error| {
+            captured.lock().unwrap().push(error.to_string());
+        });
+        provider.load_from_data(DEFAULT_STYLE);
+        let errors = errors.lock().unwrap();
+        assert!(errors.is_empty(), "CSS parse errors: {errors:?}");
+    }
+
     #[test]
     fn user_style_path_defaults_to_config_dir() {
         let p = user_style_path(None);

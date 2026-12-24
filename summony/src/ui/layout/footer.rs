@@ -19,8 +19,15 @@ pub(super) fn build_footer() -> (gtk4::CenterBox, gtk4::Label) {
         later(|s| s.ui.show_hotkeys());
     });
     mode.add_controller(click);
+    // GTK4 CSS has no `cursor` property; set the pointer cursor via the API
+    // so the clickable mode label reads as interactive.
+    if let Some(cursor) = gtk4::gdk::Cursor::from_name("pointer", None) {
+        mode.set_cursor(Some(&cursor));
+    }
+    // The consolidated hint row: navigation, activation, view cycling,
+    // and close — one quiet line instead of two scattered hints.
     let hints = gtk4::Label::builder()
-        .label("↵ select · ctrl+→ bluetooth/wifi/media/audio · esc close")
+        .label("↑↓ navigate · ↵ select · ctrl+→ views · esc close")
         .build();
     hints.add_css_class("dim-label");
     hints.update_property(&[Property::Label("Keyboard shortcuts")]);

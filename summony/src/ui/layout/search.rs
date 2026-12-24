@@ -25,6 +25,7 @@ pub(super) fn build_results() -> (gtk4::Box, gtk4::gio::ListStore, gtk4::SingleS
     let area = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Vertical)
         .build();
+    area.add_css_class("results-area");
     area.set_vexpand(true);
     let model = gtk4::gio::ListStore::builder()
         .item_type(ResultRow::static_type())
@@ -47,12 +48,15 @@ pub(super) fn build_results() -> (gtk4::Box, gtk4::gio::ListStore, gtk4::SingleS
     });
     let empty = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Vertical)
+        .spacing(8)
         .build();
     empty.add_css_class("empty-state");
     empty.set_valign(gtk4::Align::Center);
     empty.set_halign(gtk4::Align::Center);
+    let icon = gtk4::Image::from_icon_name("system-search-symbolic");
     let label = gtk4::Label::builder().label("No results").build();
     label.add_css_class("dim-label");
+    empty.append(&icon);
     empty.append(&label);
     area.append(&empty);
     model.connect_items_changed(move |model, _pos, _removed, _added| {
