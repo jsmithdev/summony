@@ -1,6 +1,6 @@
 # summony
 
-An all-in-one launcher for Linux — Wayland-first, Hyprland first-class.
+A Wayland-native launcher and system dashboard for **Arch + Hyprland** — fuzzy search, Bluetooth, Wi-Fi, notifications, media, and audio routing in one warm daemon.
 
 <p align="center">
   <img src="summony.gif" alt="Summony launcher demo" width="720">
@@ -8,11 +8,14 @@ An all-in-one launcher for Linux — Wayland-first, Hyprland first-class.
 
 ## Why
 
-This aims to combine the best from desktop bars, launchers, settings - everything you need for a graphical desktop OS.
+Summony combines the two things you reopen fifty times a day — your apps
+and your system state — into a single GTK4 window that's already open.
+The launcher search fans out to apps, files, clipboard, calculator, web
+search, and shell commands; the system views put Bluetooth, Wi-Fi,
+notifications, media players, and audio devices one `Ctrl+→` away.
 
-Targets under 50 ms to show everything you need all inside 200 MB idle RAM;
-
-check with `summony stats`.
+A Rust daemon keeps the window realized but hidden, so a warm show costs
+single-digit milliseconds — no Electron, no visible startup:
 
 ```
 ❯ summony stats
@@ -23,20 +26,67 @@ app index: 16 ms, 112 apps [PASS] (budget < 1000 ms)
 
 ## What you get
 
-- **Fuzzy search** across installed apps, indexed files, a calculator, your clipboard, web search, and shell commands — results stream in as each source finishes, so one slow source never blocks the rest.
-- **Query prefixes** (Walker-style) to steer a query to one source:
-  `=` calculator · `/` files · `:` clipboard · `!` command · `@` web search.
-- **Widgets/Views**: Bluetooth, media (MPRIS), notifications, and more to come (Wi-Fi, etc) with easy keyboard navigation.
-- **GTK CSS theming** from `~/.config/summony/style.css`, hot-reloaded.
-- **Speed**: a Rust-backed GTK4 window realized but hidden in a persistent **daemon**; a lightweight **client** tells it to show. The warm window appears in milliseconds, with no
-visible startup cost. 
-- A single Rust binary: daemon and client in one.
+- **Fuzzy search** across apps, indexed files, clipboard history, a calculator, web search, and shell commands — results stream in as each source finishes, so one slow source never blocks the rest.
+- **Query prefixes** to steer a query: `=` calculator · `/` files · `:` clipboard · `!` command · `@` web search.
+- **System views** with keyboard navigation: Bluetooth, Wi-Fi, notifications (bell in the top bar), MPRIS media, and an audio router (sinks + sources, set default, mute).
+- **GTK4 CSS theming** from `~/.config/summony/style.css`, hot-reloaded.
+- **Speed by design**: a persistent daemon with a warm, hidden window; a thin client process tells it to show. One Rust binary does both.
 
 ## Install
 
-> The mission of the project is to be able to install Arch+Hyprland via a usb drive per usual -- then only need to install summony. Once that's ready it will be on the AUR
+The mission: install Arch + Hyprland from a USB stick as usual, then
+install only summony and the packages its widgets use. (An AUR package
+is planned.)
 
-Install the native build dependencies for your distribution:
+### Runtime dependencies
+
+Every widget degrades gracefully to an "unavailable" panel when its
+backend is missing — install what you use:
+
+| View / feature | How summony talks to it | Packages |
+| --- | --- | --- |
+| Bluetooth | BlueZ over system-bus D-Bus | `bluez` |
+| Wi-Fi | NetworkManager **or** iwd over D-Bus | `networkmanager` or `iwd` |
+| Notifications | dunst (primary) or mako, via `org.freedesktop.Notifications` | `dunst` or `mako` |
+| Media | MPRIS players over the session bus | any MPRIS player (`mpv`, `spotify`, …) |
+| Audio router | `wpctl` + `pactl` CLI (PipeWire) | `pipewire` `pipewire-pulse` `wireplumber` |
+| Clipboard *history* (optional) | `cliphist list` | `cliphist` |
+
+One-liner for a full-featured setup:
+
+```sh
+sudo pacman -S --needed bluez dunst pipewire pipewire-pulse wireplumber cliphist
+systemctl enable --now bluetooth.service
+```
+
+Notes:
+
+- PipeWire's user services are socket-activated on Arch — no manual enabling.
+- Prefer iwd (Hyprland's default)? `sudo pacman -S iwd && systemctl enable --now iwd` instead of NetworkManager.
+- Notifications need exactly one daemon running: `dunst` or `mako`.
+- `dbus` and `systemd` ship in Arch `base`.
+
+### Build from source
+
+```sh
+sudo pacman -S --needed base-devel pkgconf gtk4 libadwaita gtk4-layer-shell
+# plus a stable Rust toolchain: https://rustup.rs/
+
+git clone https://github.com/jsmithdev/summony.git
+cd summony
+cargo build --release
+install -Dm755 target/release/summony "$HOME/.local/bin/summony"
+```
+
+Make sure `~/.local/bin` is on your `PATH`. Arch users can also install
+the package attached to a [GitHub release](https://github.com/jsmithdev/summony/releases):
+
+```sh
+sudo pacman -U ./summony-*.pkg.tar.zst
+```
+
+<details>
+<summary>Other distributions</summary>
 
 ```sh
 # Debian 13+ / Ubuntu 24.04+
@@ -48,32 +98,10 @@ sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev libgtk
 sudo dnf install gcc pkgconf-pkg-config gtk4-devel libadwaita-devel gtk4-layer-shell-devel
 ```
 
-```sh
-# Arch Linux
-sudo pacman -S --needed base-devel pkgconf gtk4 libadwaita gtk4-layer-shell
-```
+Then build as above. Summony is Hyprland-first; other compositors get
+best-effort support.
 
-You also need the stable Rust toolchain ([rustup.rs](https://rustup.rs/)).
-
-Build and install:
-
-```sh
-git clone https://github.com/jsmithdev/summony.git
-cd summony
-cargo build --release
-install -Dm755 target/release/summony "$HOME/.local/bin/summony"
-```
-
-Make sure `~/.local/bin` is on your `PATH` before running `summony`. Arch
-users can also install the package attached to a [GitHub release](https://github.com/jsmithdev/summony/releases):
-
-```sh
-sudo pacman -U ./summony-*.pkg.tar.zst
-```
-
-Optional: install [`cliphist`](https://github.com/clipman/cliphist) for
-clipboard *history*. Without it the clipboard provider degrades to the
-current clip only.
+</details>
 
 ## Quick start
 
@@ -86,65 +114,17 @@ summony install-service          # 4. autostart the daemon at login
 
 `summony status` reports daemon health, version, and autostart state.
 
-## Per-DE setup
+## Usage
 
-### Hyprland
-
-**Hotkey.** `summony hotkey register` binds the configured `hotkey`
-(default `Super+D`) to the `summony` binary *live* via Hyprland's D-Bus
-API (`bindexec`) and prints the bind id. To make it persistent, add this to
-`~/.config/hypr/hyprland.lua` (the default Hyprland Lua config):
-
-```lua
-hl.bind("SUPER + D", hl.dsp.exec_cmd("/path/to/summony"))
-```
-
-Replace `/path/to/summony` with the installed binary path. If your Hyprland
-build lacks D-Bus support, `summony hotkey register` prints the equivalent
-Lua binding for you.
-
-**Autostart.** `summony install-service` adds an idempotent start hook to
-`~/.config/hypr/hyprland.lua`:
-
-```lua
-hl.on("hyprland.start", function()
-  hl.exec_cmd("/path/to/summony --gapplication-service")
-end)
-```
-
-Hyprland watches the config for changes; to apply it immediately, run
-`hyprctl reload`.
-
-**Unregister.** `summony hotkey unregister` prints the Lua binding to remove
-from `~/.config/hypr/hyprland.lua`; then reload with `hyprctl reload`.
-
-### KDE Plasma
-
-**Hotkey.** `summony hotkey register` registers via the KGlobalAccel D-Bus
-API. If KDE rejects it (e.g. the shortcut is taken), it prints the manual
-steps: System Settings → Keyboard → Custom Shortcuts → New →
-*Global Shortcut → Command/URL*, with the command set to the `summony`
-binary and the shortcut to your `hotkey`.
-
-**Autostart.** `summony install-service` writes a systemd **user** unit to
-`~/.config/systemd/user/summony.service`, enables it, and starts the daemon
-if it isn't already running.
-
-### GNOME
-
-**Hotkey.** GNOME has no D-Bus API for custom keybindings.
-`summony hotkey register` prints the exact `gsettings` commands that create
-a "summony" custom keybinding (or do it by hand in Settings → Keyboard →
-Custom Shortcuts).
-
-**Autostart.** `summony install-service` (systemd user unit, as above).
-
-### Other compositors (Sway, etc.)
-
-**Hotkey.** `summony hotkey register` prints the binding to add to your
-compositor config — bind the `hotkey` to the `summony` binary.
-
-**Autostart.** `summony install-service` (systemd user unit).
+- **Empty query** shows the app list (most-used first, then alphabetical).
+- **Typing** fans the query out to every enabled provider; results appear incrementally.
+- **Keyboard**: `↑`/`↓` navigate · `Enter` select · `Esc` hide ·
+  `Ctrl+←`/`Ctrl+→` cycle the views (search → Bluetooth → Wi-Fi → Media → Audio, wrapping) ·
+  an arrow toward the dock opens the sidebar (an arrow back closes it).
+- **Notifications**: the top-bar bell opens the notification list and history.
+- **Prefixes**: `=2+2*10` → calculator · `/report.pdf` → files ·
+  `:snippet` → clipboard · `!ls -la` → run in your shell ·
+  `@rust async` → web search.
 
 ## CLI
 
@@ -166,32 +146,18 @@ The client is a thin one-shot process: it connects to the daemon's Unix
 socket, sends one command, and exits. A bare connection to the socket
 (e.g. `nc -U $XDG_RUNTIME_DIR/summony/summony.sock`) defaults to `show`.
 
-## Usage
-
-- **Empty query** shows the app list (most-used first, then alphabetical).
-- **Typing** fans the query out to every enabled provider; results appear
-  incrementally as providers finish.
-- **Keyboard**: `↑`/`↓` navigate · `Enter` select · `Esc` hide ·
-  `Ctrl+←`/`Ctrl+→` switch between the search, Bluetooth, and media views ·
-  an arrow toward the dock opens the sidebar (an arrow back closes it).
-- **Prefixes**: `=2+2*10` → calculator · `/report.pdf` → files ·
-  `:snippet` → clipboard · `!ls -la` → run in your shell ·
-  `@rust async` → web search.
-
 ## Configuration
 
-`summony config path` prints the location:
-`~/.config/summony/config.toml`. Edits **hot-reload** — no restart needed
-(the daemon rebuilds the engine and re-themes the UI). Any key may be
-omitted; defaults fill in the rest. Unknown keys are rejected so typos
-surface.
+`summony config path` prints the location: `~/.config/summony/config.toml`.
+Edits **hot-reload** — no restart needed. Any key may be omitted;
+defaults fill in the rest. Unknown keys are rejected so typos surface.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `hotkey` | string | `"Super+D"` | Global hotkey used by `summony hotkey` |
 | `sidebar` | `"left"` / `"right"` / `"none"` | `"left"` | Which side the widget dock docks on |
 | `enabled_providers` | list of strings | `apps`, `files`, `calculator`, `web`, `clipboard`, `command` | Provider ids to enable |
-| `enabled_widgets` | list of strings | `notifications`, `media`, `wifi`, `bluetooth` | Widget ids to enable (`demo` is an extra stub) |
+| `enabled_widgets` | list of strings | `notifications`, `media`, `wifi`, `bluetooth`, `audio` | Widget ids to enable (`demo` is an extra stub) |
 | `style_path` | path | — (→ `~/.config/summony/style.css`) | Override the CSS theme file (absolute path) |
 | `file_index_dirs` | list of paths | XDG user dirs: Documents, Downloads, Music, Pictures, Video | Directories the files provider walks |
 | `file_index_max_depth` | int | `10` | Maximum depth of the file index |
@@ -199,14 +165,12 @@ surface.
 | `web_search_engines` | list of strings | `["DuckDuckGo", "Google"]` | Engine names: `DuckDuckGo`, `Google`, `Wikipedia` |
 | `clock_12h` | bool | `true` | 12 h (AM/PM) clock; `false` → 24 h |
 
-Example:
-
 Paths are used as-is (no `~` expansion) — use absolute paths.
 
 ```toml
 hotkey = "Super+Space"
 sidebar = "right"
-enabled_widgets = ["notifications", "media", "wifi", "bluetooth", "demo"]
+enabled_widgets = ["notifications", "media", "wifi", "bluetooth", "audio"]
 file_index_dirs = ["/home/me/Documents", "/home/me/Projects"]
 file_index_max_depth = 6
 file_index_ignore = [".git", "node_modules", "target", "__pycache__", ".cache", ".venv"]
@@ -217,16 +181,15 @@ clock_12h = false
 
 ## Theming
 
-summony ships an embedded default theme (Catppuccin Mocha). To customize,
-create `~/.config/summony/style.css` (or point `style_path` at another
-file). The user file loads at a higher CSS priority, so **any rule there
-wins** over the embedded default; edits hot-reload without a restart. If the
-file is missing, the embedded theme shows through.
+Summony ships an embedded default theme (Catppuccin Mocha). Create
+`~/.config/summony/style.css` (or point `style_path` at another file); it
+loads at a higher CSS priority, so **any rule there wins**. Edits
+hot-reload. The theme is GTK4 CSS — a practical subset: selectors,
+pseudo-classes (`:hover` / `:focus` / `:selected` / `:checked`),
+transitions, and custom properties.
 
-The theme is written in GTK4 CSS (a practical subset of CSS: selectors,
-pseudo-classes like `:hover` / `:focus` / `:selected` / `:checked`,
-transitions, and custom properties). The fastest reskin is to override the
-**functional variables** declared on `.summony-window`:
+The fastest reskin overrides the **functional variables** on
+`.summony-window`:
 
 | Variable | Used for |
 | --- | --- |
@@ -239,32 +202,25 @@ transitions, and custom properties). The fastest reskin is to override the
 | `--summony-scrim` | desktop-darkening scrim behind the card (on `.summony-scrim`) |
 
 The full Catppuccin Mocha palette is available as `--summony-cp-*`
-(`--summony-cp-mauve`, `--summony-cp-base`, `--summony-cp-crust`, …) for
-when you want exact palette colors.
-
+(`--summony-cp-mauve`, `--summony-cp-base`, `--summony-cp-crust`, …).
 Useful classes: `.summony-window` (root), `.summony-card`, `.summony-scrim`,
 `.search-entry`, `.results` (rows via `.results > row`), `.widget-panel`,
 `.widget-content`, `.bell-badge`, `.desktop-circle`, `.settings-sheet`,
 `.settings-gear`, `.media-main-*` (full media view), `.bluetooth-*`.
 
-Sample `style.css` — a Tokyo Night-style reskin that only overrides the
-functional variables plus a few component tweaks:
+<details>
+<summary>Sample <code>style.css</code> — Tokyo Night-style reskin</summary>
 
 ```css
-/* ~/.config/summony/style.css
- *
- * Tokyo Night-style reskin. Only the functional variables are overridden;
- * everything else (layout, rows, widgets) inherits from the embedded
- * theme. Edits hot-reload — no restart needed.
- */
+/* ~/.config/summony/style.css */
 
 .summony-window {
     --summony-accent: #7aa2f7;  /* blue — selection, focus, badges */
     --summony-radius: 10px;
-    --summony-bg: #1a1b26;      /* background */
-    --summony-surface: #24283b; /* entry + panels */
-    --summony-border: #3b4261;  /* borders */
-    --summony-text: #c0caf5;    /* text */
+    --summony-bg: #1a1b26;
+    --summony-surface: #24283b;
+    --summony-border: #3b4261;
+    --summony-text: #c0caf5;
 }
 
 /* A slightly heavier desktop scrim. */
@@ -284,6 +240,8 @@ functional variables plus a few component tweaks:
     font-size: 1.1em;
 }
 ```
+
+</details>
 
 ## Architecture
 
@@ -328,19 +286,18 @@ flowchart TD
 ```
 
 - **Single binary, two modes.** `summony --gapplication-service` runs the
-  daemon (a unique GApplication service — GLib enforces single-instance via
-  D-Bus name ownership); any other invocation is the lightweight client.
+  daemon (GLib enforces single-instance via D-Bus name ownership); any
+  other invocation is the lightweight client.
 - **Daemon.** The GTK main loop runs on the main thread with the warm
-  layer-shell window; IPC, config/style watching, clipboard mirroring, and
-  the engine run on a background tokio runtime. Window commands are
-  dispatched to the main loop (GTK objects are not `Send`).
+  layer-shell window; IPC, config/style watching, and the engine run on a
+  background tokio runtime.
 - **Modron** is a separate, GTK-free crate so the engine stays testable
   headless. Each query is broadcast to all enabled providers concurrently;
   a new keystroke cancels in-flight queries; results are scored (nucleo
-  fuzzy + usage frequency/recency), deduplicated, and streamed to the UI
-  incrementally.
-- **Widgets** talk to the session bus (NetworkManager, BlueZ, MPRIS,
-  dunst/mako) on the background runtime and post updates into the UI.
+  fuzzy + usage frequency/recency), deduplicated, and streamed incrementally.
+- **Widgets** talk over D-Bus — BlueZ and NetworkManager/iwd on the system
+  bus, MPRIS and dunst/mako on the session bus — plus `wpctl`/`pactl` for
+  audio, and post updates into the UI.
 
 ## Files
 
