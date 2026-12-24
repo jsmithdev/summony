@@ -3,7 +3,8 @@ use std::collections::HashSet;
 use zbus::wire::OwnedObjectPath;
 
 use super::adapter::{
-    DeviceInfo, read_state, remove_device, set_powered, set_trusted, toggle_device, toggle_scan,
+    DeviceInfo, DeviceOp, read_state, remove_device, set_powered, set_trusted, toggle_device,
+    toggle_scan,
 };
 use super::rows::sort_devices;
 
@@ -118,9 +119,12 @@ async fn mock_bluetooth_end_to_end() {
         .into_iter()
         .find(|d| d.name == "Keyboard")
         .expect("keyboard");
-    toggle_device(&conn, &kb.path)
-        .await
-        .expect("connect keyboard");
+    assert_eq!(
+        toggle_device(&conn, &kb.path)
+            .await
+            .expect("connect keyboard"),
+        DeviceOp::Connect
+    );
     let state = read_state(&conn).await.expect("read_state after connect");
     assert!(
         state
@@ -130,9 +134,12 @@ async fn mock_bluetooth_end_to_end() {
             .unwrap()
             .connected
     );
-    toggle_device(&conn, &kb.path)
-        .await
-        .expect("disconnect keyboard");
+    assert_eq!(
+        toggle_device(&conn, &kb.path)
+            .await
+            .expect("disconnect keyboard"),
+        DeviceOp::Disconnect
+    );
     let state = read_state(&conn)
         .await
         .expect("read_state after disconnect");
@@ -148,7 +155,10 @@ async fn mock_bluetooth_end_to_end() {
     assert!(toggle_scan(&conn, false).await.expect("restart scan"));
     let state = read_state(&conn).await.unwrap();
     let mouse = state.devices.iter().find(|d| d.name == "Mouse").unwrap();
-    toggle_device(&conn, &mouse.path).await.expect("pair mouse");
+    assert_eq!(
+        toggle_device(&conn, &mouse.path).await.expect("pair mouse"),
+        DeviceOp::Pair
+    );
     assert!(!toggle_scan(&conn, true).await.expect("stop scan"));
     let state = read_state(&conn).await.unwrap();
     let mouse = state.devices.iter().find(|d| d.name == "Mouse").unwrap();

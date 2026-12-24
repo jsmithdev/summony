@@ -2,7 +2,7 @@
 
 ## NOW
 
-[ ] - clean up material design 3 emotion redesign of workspaces in @topbar
+[x] - bluetooth view, keeps scrolling up; doesn't seem to update message with connected or error message so seems to stick/freeze;
 
 ## NEXT
 

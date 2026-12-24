@@ -1,7 +1,9 @@
 //! User-intent handling (D9): turns `Action`s from the panel into BlueZ
 //! mutations and snapshot updates on the background task.
 
-use super::adapter::{remove_device, set_powered, set_trusted, toggle_device, toggle_scan};
+use super::adapter::{
+    DeviceOp, remove_device, set_powered, set_trusted, toggle_device, toggle_scan,
+};
 use super::{Action, BtInner, poll, set_unavailable};
 use crate::ui::widgets::post_refresh;
 
@@ -9,7 +11,7 @@ use crate::ui::widgets::post_refresh;
 pub(super) async fn handle_action(
     inner: &BtInner,
     action: Action,
-    scan_conn: &mut Option<zbus::Connection>,
+    scan_conn: &tokio::sync::Mutex<Option<zbus::Connection>>,
 ) {
     match action {
         Action::Power { target } => {
@@ -41,16 +43,17 @@ pub(super) async fn handle_action(
             poll(inner).await;
         }
         Action::Scan => {
-            if scan_conn.is_none() {
+            let mut guard = scan_conn.lock().await;
+            if guard.is_none() {
                 match zbus::Connection::system().await {
-                    Ok(conn) => *scan_conn = Some(conn),
+                    Ok(conn) => *guard = Some(conn),
                     Err(e) => {
                         set_unavailable(inner, format!("D-Bus unavailable: {e}"));
                         return;
                     }
                 }
             }
-            let Some(conn) = scan_conn.as_ref() else {
+            let Some(conn) = guard.as_ref() else {
                 return;
             };
             let scanning = inner
@@ -67,7 +70,7 @@ pub(super) async fn handle_action(
                     snap.status.clear();
                 }
                 Err(e) => {
-                    *scan_conn = None;
+                    *guard = None;
                     let Ok(mut snap) = inner.snapshot.write() else {
                         return;
                     };
@@ -77,15 +80,17 @@ pub(super) async fn handle_action(
             }
         }
         Action::Device { path } => {
-            let name = {
+            // The op is derived from the snapshot (the same lookup that
+            // yields the name); `toggle_device` re-checks the live state
+            // and reports the op it actually performed.
+            let (name, op) = {
                 let Ok(snap) = inner.snapshot.read() else {
                     return;
                 };
-                snap.devices
-                    .iter()
-                    .find(|d| d.path == path)
-                    .map(|d| d.name.clone())
-                    .unwrap_or_default()
+                match snap.devices.iter().find(|d| d.path == path) {
+                    Some(d) => (d.name.clone(), DeviceOp::for_state(d.paired, d.connected)),
+                    None => (String::new(), DeviceOp::Connect),
+                }
             };
             {
                 let Ok(mut snap) = inner.snapshot.write() else {
@@ -95,19 +100,19 @@ pub(super) async fn handle_action(
                 snap.status = if name.is_empty() {
                     "Working…".to_string()
                 } else {
-                    format!("Updating {name}…")
+                    format!("{} {name}…", op.progress())
                 };
             }
             post_refresh("bluetooth");
             let conn = match zbus::Connection::system().await {
                 Ok(conn) => conn,
                 Err(e) => {
-                    finish_device(inner, name, Err(format!("D-Bus unavailable: {e}")));
+                    finish_device(inner, name, op, Err(format!("D-Bus unavailable: {e}")));
                     return;
                 }
             };
             let result = toggle_device(&conn, &path).await;
-            finish_device(inner, name, result);
+            finish_device(inner, name, op, result);
             poll(inner).await;
         }
         Action::Pin { path } => {
@@ -149,7 +154,10 @@ pub(super) async fn handle_action(
             let conn = match zbus::Connection::system().await {
                 Ok(conn) => conn,
                 Err(e) => {
-                    finish_device(inner, name, Err(format!("D-Bus unavailable: {e}")));
+                    let Ok(mut snap) = inner.snapshot.write() else {
+                        return;
+                    };
+                    snap.status = format!("Untrust failed: D-Bus unavailable: {e}");
                     return;
                 }
             };
@@ -177,7 +185,10 @@ pub(super) async fn handle_action(
             let conn = match zbus::Connection::system().await {
                 Ok(conn) => conn,
                 Err(e) => {
-                    finish_device(inner, name, Err(format!("D-Bus unavailable: {e}")));
+                    let Ok(mut snap) = inner.snapshot.write() else {
+                        return;
+                    };
+                    snap.status = format!("Forget failed: D-Bus unavailable: {e}");
                     return;
                 }
             };
@@ -196,13 +207,29 @@ pub(super) async fn handle_action(
     }
 }
 
-fn finish_device(inner: &BtInner, name: String, result: Result<(), String>) {
+fn finish_device(inner: &BtInner, name: String, op: DeviceOp, result: Result<DeviceOp, String>) {
     let Ok(mut snap) = inner.snapshot.write() else {
         return;
     };
     snap.busy = false;
     snap.status = match result {
-        Ok(()) => format!("Updated {name}"),
-        Err(e) => format!("Device update failed: {e}"),
+        // The op BlueZ actually performed, not the one we predicted.
+        Ok(done) => with_name(&name, done.done()),
+        Err(e) => {
+            if name.is_empty() {
+                format!("{} failed: {e}", op.failure())
+            } else {
+                format!("{} {name} failed: {e}", op.failure())
+            }
+        }
     };
+}
+
+/// Phrase a status line, dropping the name when it is unknown.
+fn with_name(name: &str, phrase: &str) -> String {
+    if name.is_empty() {
+        phrase.to_string()
+    } else {
+        format!("{phrase} {name}")
+    }
 }

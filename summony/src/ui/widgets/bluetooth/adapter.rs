@@ -65,6 +65,52 @@ pub(super) struct DeviceInfo {
     pub(super) trusted: bool,
 }
 
+/// The connection operation a device toggle performs (D9), derived from
+/// the device's paired/connected state so the status line can name it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum DeviceOp {
+    Pair,
+    Connect,
+    Disconnect,
+}
+
+impl DeviceOp {
+    /// The operation a toggle performs for a device in this state.
+    pub(super) fn for_state(paired: bool, connected: bool) -> Self {
+        if !paired {
+            DeviceOp::Pair
+        } else if connected {
+            DeviceOp::Disconnect
+        } else {
+            DeviceOp::Connect
+        }
+    }
+    /// In-progress phrasing, e.g. "Connecting {name}…".
+    pub(super) fn progress(&self) -> &'static str {
+        match self {
+            DeviceOp::Pair => "Pairing",
+            DeviceOp::Connect => "Connecting",
+            DeviceOp::Disconnect => "Disconnecting",
+        }
+    }
+    /// Completed phrasing, e.g. "Connected {name}".
+    pub(super) fn done(&self) -> &'static str {
+        match self {
+            DeviceOp::Pair => "Paired",
+            DeviceOp::Connect => "Connected",
+            DeviceOp::Disconnect => "Disconnected",
+        }
+    }
+    /// Failure phrasing, e.g. "Connect {name} failed: {e}".
+    pub(super) fn failure(&self) -> &'static str {
+        match self {
+            DeviceOp::Pair => "Pair",
+            DeviceOp::Connect => "Connect",
+            DeviceOp::Disconnect => "Disconnect",
+        }
+    }
+}
+
 /// A point-in-time view of the Bluetooth state (D9).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct BtState {
@@ -189,24 +235,29 @@ pub(super) async fn toggle_scan(conn: &zbus::Connection, scanning: bool) -> Resu
     }
 }
 
-/// Connect a disconnected device, or disconnect a connected one (D9).
+/// Connect a disconnected device, or disconnect a connected one (D9);
+/// returns the operation performed so the caller can phrase the result.
 pub(super) async fn toggle_device(
     conn: &zbus::Connection,
     path: &OwnedObjectPath,
-) -> Result<(), String> {
+) -> Result<DeviceOp, String> {
     let dev = DeviceProxy::builder(conn)
         .path(path.as_str())
         .build()
         .await
         .map_err(|e| e.to_string())?;
     let connected = dev.connected().await.unwrap_or(false);
-    if !dev.paired().await.unwrap_or(false) {
-        dev.pair().await.map_err(|e| e.to_string())
+    let op = if !dev.paired().await.unwrap_or(false) {
+        dev.pair().await.map_err(|e| e.to_string())?;
+        DeviceOp::Pair
     } else if connected {
-        dev.disconnect().await.map_err(|e| e.to_string())
+        dev.disconnect().await.map_err(|e| e.to_string())?;
+        DeviceOp::Disconnect
     } else {
-        dev.connect().await.map_err(|e| e.to_string())
-    }
+        dev.connect().await.map_err(|e| e.to_string())?;
+        DeviceOp::Connect
+    };
+    Ok(op)
 }
 
 /// Trust or untrust a device (D9).

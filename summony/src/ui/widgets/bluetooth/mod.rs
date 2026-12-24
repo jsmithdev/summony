@@ -190,6 +190,7 @@ impl Widget for BtWidget {
         let list_weak = list.downgrade();
         let scan_weak = scan_btn.downgrade();
         let status_weak = status.downgrade();
+        let scroll_weak = scroll.downgrade();
         // Last rendered rows, for change detection (main thread only).
         let last_rendered = std::cell::RefCell::new(
             None::<(Vec<DeviceInfo>, HashSet<OwnedObjectPath>, bool, bool, bool)>,
@@ -231,6 +232,12 @@ impl Widget for BtWidget {
                     );
                     let changed = last_rendered.borrow().as_ref() != Some(&rendered);
                     if changed {
+                        // Rebuilding wipes every row; remember the scroll
+                        // offset so the list doesn't jump back to the top
+                        // on each poll while a scan adds devices.
+                        let saved = scroll_weak
+                            .upgrade()
+                            .map(|scroll| scroll.vadjustment().value());
                         rows::rebuild_rows(
                             &list,
                             &snap.devices,
@@ -240,6 +247,9 @@ impl Widget for BtWidget {
                             snap.discovering,
                             inner.clone(),
                         );
+                        if let (Some(saved), Some(scroll)) = (saved, scroll_weak.upgrade()) {
+                            scroll.vadjustment().set_value(saved);
+                        }
                         *last_rendered.borrow_mut() = Some(rendered);
                     }
                 }
@@ -267,7 +277,13 @@ impl Widget for BtWidget {
             let Some(mut rx) = inner.actions_rx.lock().ok().and_then(|mut g| g.take()) else {
                 return;
             };
-            let mut scan_conn = None;
+            // Shared across the action tasks so `Scan` keeps one
+            // connection alive; the tokio mutex lets the guard live
+            // across the awaits inside `handle_action`.
+            let scan_conn = Arc::new(tokio::sync::Mutex::new(None));
+            // Serializes action handling so two actions never interleave
+            // while the poll loop below stays responsive.
+            let action_lock = Arc::new(tokio::sync::Mutex::new(()));
             let mut interval = tokio::time::interval(POLL);
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
@@ -281,8 +297,22 @@ impl Widget for BtWidget {
                         let Some(action) = maybe_action else {
                             break;
                         };
-                        actions::handle_action(&inner, action, &mut scan_conn).await;
-                        post_refresh(id);
+                        // Handle the action on its own task: BlueZ calls
+                        // like Connect can block for tens of seconds, and
+                        // awaiting one here would stall the poll loop
+                        // (frozen status, no updates until it returns).
+                        let inner = inner.clone();
+                        let scan_conn = scan_conn.clone();
+                        let action_lock = action_lock.clone();
+                        tokio::spawn(async move {
+                            let _serial = action_lock.lock().await;
+                            tokio::select! {
+                                _ = inner.cancel.cancelled() => {}
+                                () = actions::handle_action(&inner, action, &scan_conn) => {
+                                    post_refresh(id);
+                                }
+                            }
+                        });
                     }
                 }
             }
