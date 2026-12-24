@@ -2,8 +2,28 @@ use gtk4::AccessibleRole;
 use gtk4::accessible::Property;
 use gtk4::prelude::*;
 
+/// Embedded brand mark (repo-root `summony.svg`).
+const LOGO_SVG: &[u8] = include_bytes!("../../../../summony-trans.svg");
+
+/// Rasterize the embedded brand mark for the top bar.
+///
+/// Returns `None` when the system lacks an SVG pixbuf loader; the top bar
+/// then simply omits the mark.
+fn brand_logo() -> Option<gtk4::Image> {
+    let stream = gtk4::gio::MemoryInputStream::from_bytes(&glib::Bytes::from_static(LOGO_SVG));
+    let pixbuf = gdk_pixbuf::Pixbuf::from_stream(&stream, None::<&gtk4::gio::Cancellable>)
+        .map_err(|e| tracing::warn!(error = %e, "brand mark rasterization failed"))
+        .ok()?;
+    let logo = gtk4::Image::from_pixbuf(Some(&pixbuf));
+    // Match the bell icon's 18 px optical size (see `.bell image` CSS).
+    logo.set_pixel_size(32);
+    logo.set_valign(gtk4::Align::Center);
+    logo.set_tooltip_text(Some("summony"));
+    Some(logo)
+}
+
 /// The top bar: Hyprland workspace row (start), clock (center),
-/// notifications bell (end).
+/// notifications bell and brand mark (end, mark far right).
 pub(super) fn build_top_bar(
     clock_12h: bool,
 ) -> (
@@ -65,8 +85,19 @@ pub(super) fn build_top_bar(
     bell_box.append(&bell_badge);
     bell.set_child(Some(&bell_box));
     bell.set_visible(false);
+    // End slot: bell plus the brand mark pinned to the far right. When the
+    // bell stays hidden the mark keeps the right edge.
+    let end = gtk4::Box::builder()
+        .orientation(gtk4::Orientation::Horizontal)
+        .spacing(8)
+        .valign(gtk4::Align::Center)
+        .build();
+    end.append(&bell);
+    if let Some(logo) = brand_logo() {
+        end.append(&logo);
+    }
     top.set_start_widget(Some(&workspaces_scroll));
     top.set_center_widget(Some(&clock));
-    top.set_end_widget(Some(&bell));
+    top.set_end_widget(Some(&end));
     (top, bell, bell_badge, clock, workspaces_row)
 }

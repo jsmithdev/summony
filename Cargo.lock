@@ -1976,6 +1976,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "dirs",
+ "gdk-pixbuf",
  "glib",
  "glib-macros",
  "gtk4",
