@@ -10,6 +10,18 @@ pub(super) enum View {
 }
 
 impl View {
+    pub(super) fn from_show_target(target: Option<crate::ipc::protocol::ShowTarget>) -> Self {
+        match target {
+            Some(crate::ipc::protocol::ShowTarget::View { name }) => match name {
+                crate::ipc::protocol::ShowView::Bluetooth => Self::Bluetooth,
+                crate::ipc::protocol::ShowView::Wifi => Self::Wifi,
+                crate::ipc::protocol::ShowView::Media => Self::Media,
+                crate::ipc::protocol::ShowView::Audio => Self::Audio,
+            },
+            _ => Self::Apps,
+        }
+    }
+
     pub(super) fn step(self, delta: i32) -> Self {
         match (self, delta.signum()) {
             (view, 0) => view,
@@ -31,6 +43,39 @@ impl View {
 #[cfg(test)]
 mod tests {
     use super::View;
+
+    #[test]
+    fn direct_show_target_maps_to_named_views() {
+        use crate::ipc::protocol::{ShowTarget, ShowView};
+        assert_eq!(
+            View::from_show_target(Some(ShowTarget::View {
+                name: ShowView::Bluetooth
+            })),
+            View::Bluetooth
+        );
+        assert_eq!(
+            View::from_show_target(Some(ShowTarget::View {
+                name: ShowView::Wifi
+            })),
+            View::Wifi
+        );
+        assert_eq!(
+            View::from_show_target(Some(ShowTarget::View {
+                name: ShowView::Media
+            })),
+            View::Media
+        );
+        assert_eq!(
+            View::from_show_target(Some(ShowTarget::View {
+                name: ShowView::Audio
+            })),
+            View::Audio
+        );
+        assert_eq!(
+            View::from_show_target(Some(ShowTarget::Prefix { prefix: ':' })),
+            View::Apps
+        );
+    }
 
     #[test]
     fn view_navigation_wraps_in_both_directions() {

@@ -2,7 +2,9 @@
 
 ## NOW
 
-[x] - bluetooth view, keeps scrolling up; doesn't seem to update message with connected or error message so seems to stick/freeze;
+- [x] S-1. Parse show flags and preserve existing default behavior
+- [x] M-1. Carry show targets through IPC and open the selected mode
+- [x] S-2. Add focused CLI and UI regression coverage for show targets
 
 ## NEXT
 

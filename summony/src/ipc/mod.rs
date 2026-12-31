@@ -132,11 +132,17 @@ async fn dispatch(cmd: Command, received: Instant) -> Response {
             });
             response
         }
-        Command::Show | Command::Hide | Command::Close => {
+        Command::Show
+        | Command::ShowMode { .. }
+        | Command::ShowTarget { .. }
+        | Command::Hide
+        | Command::Close => {
             let (tx, rx) = tokio::sync::oneshot::channel();
             glib::MainContext::default().invoke(move || {
                 let resp = crate::ui::with_state(|state| match cmd {
                     Command::Show => state.ui.show(received),
+                    Command::ShowMode { target } => state.ui.show_target(received, Some(target)),
+                    Command::ShowTarget { .. } => state.ui.show(received),
                     Command::Hide => state.ui.hide(),
                     _ => state.ui.close(),
                 })

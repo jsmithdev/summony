@@ -11,11 +11,16 @@ use serde::{Deserialize, Serialize};
 pub const MAX_FRAME_BYTES: u32 = 1024 * 1024;
 
 /// Commands a client can send.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum Command {
     Ping,
     Show,
+    ShowTarget {
+        target: String,
+        no_launch: bool,
+        no_focus: bool,
+    },
     Hide,
     Close,
     Shutdown,
@@ -23,6 +28,29 @@ pub enum Command {
     Status,
     /// Performance budget measurements (E2).
     Stats,
+    ShowMode {
+        target: ShowTarget,
+    },
+}
+
+/// A destination to open in a show request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ShowTarget {
+    /// A Modron query prefix, such as `:` or `/`.
+    Prefix { prefix: char },
+    /// A named launcher main view.
+    View { name: ShowView },
+}
+
+/// A main-area view that can be selected directly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ShowView {
+    Bluetooth,
+    Wifi,
+    Media,
+    Audio,
 }
 
 /// Daemon response to a command.
@@ -113,6 +141,13 @@ pub fn parse_command(payload: &[u8]) -> Result<Command, ProtocolError> {
         "shutdown" => Ok(Command::Shutdown),
         "status" => Ok(Command::Status),
         "stats" => Ok(Command::Stats),
+        "show_target" => Ok(Command::ShowTarget {
+            target: String::new(),
+            no_launch: false,
+            no_focus: false,
+        }),
+        "show_mode" => serde_json::from_slice::<Command>(payload)
+            .map_err(|e| ProtocolError::Malformed(e.to_string())),
         other => Err(ProtocolError::UnknownCommand(other.to_string())),
     }
 }
@@ -245,5 +280,28 @@ mod tests {
         let mut cursor = Cursor::new(frame);
         let payload = read_frame(&mut cursor).await.unwrap().unwrap();
         assert_eq!(parse_command(&payload).unwrap(), Command::Hide);
+    }
+
+    #[test]
+    fn show_mode_target_round_trips() {
+        let target = ShowTarget::Prefix { prefix: ':' };
+        let cmd = Command::ShowMode { target };
+        let frame = encode(&cmd).unwrap();
+        assert_eq!(parse_command(&frame[4..]).unwrap(), cmd);
+
+        let target = ShowTarget::View {
+            name: ShowView::Bluetooth,
+        };
+        let cmd = Command::ShowMode { target };
+        let frame = encode(&cmd).unwrap();
+        assert_eq!(parse_command(&frame[4..]).unwrap(), cmd);
+    }
+
+    #[test]
+    fn show_mode_rejects_unknown_target_view() {
+        let err =
+            parse_command(br#"{"cmd":"show_mode","target":{"kind":"view","name":"calendar"}}"#)
+                .unwrap_err();
+        assert!(matches!(err, ProtocolError::Malformed(_)));
     }
 }

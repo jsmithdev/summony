@@ -130,7 +130,11 @@ summony install-service          # 4. autostart the daemon at login
 
 | Command | Effect |
 | --- | --- |
-| `summony` / `summony show` | Show the launcher (the default) |
+| `summony` / `summony show` | Show the launcher (the default Apps view) |
+| `summony show --clipboard` / `summony --clipboard` | Open Apps with the clipboard prefix (`:`) |
+| `summony show --bluetooth` / `summony --bluetooth` | Open the Bluetooth view |
+| `summony show --files` / `summony show --wifi` / `summony show --media` / `summony show --audio` | Open the matching files/Wi-Fi/Media/Audio mode |
+| `summony show --calculator` / `summony show --command` / `summony show --web` | Open Apps with `=`, `!`, or `@` respectively |
 | `summony ping` | Health check; prints the daemon version |
 | `summony status` | Daemon health, version, autostart state |
 | `summony stats` | Performance budget: warm show, idle RSS, app index time |

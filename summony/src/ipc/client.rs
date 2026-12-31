@@ -67,12 +67,13 @@ mod tests {
         let listener = UnixListener::bind(&socket).unwrap();
 
         let expected = Command::Show;
+        let server_expected = expected.clone();
         let server = thread::spawn(move || {
             let (mut stream, _) = listener.accept().unwrap();
             let payload = protocol::read_frame_blocking(&mut stream)
                 .unwrap()
                 .expect("client sent a frame");
-            assert_eq!(protocol::parse_command(&payload).unwrap(), expected);
+            assert_eq!(protocol::parse_command(&payload).unwrap(), server_expected);
             let frame = protocol::encode(&Response::ok()).unwrap();
             stream.write_all(&frame).unwrap();
         });

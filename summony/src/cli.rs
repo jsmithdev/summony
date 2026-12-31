@@ -3,7 +3,7 @@
 use std::process::ExitCode;
 use std::time::Instant;
 
-use clap::{Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 use tracing::debug;
 
 use crate::config::Config;
@@ -11,26 +11,83 @@ use crate::error::AppError;
 use crate::hotkey;
 use crate::ipc;
 use crate::ipc::client as ipc_client;
-use crate::ipc::protocol::Command;
+use crate::ipc::protocol::{Command, ShowTarget, ShowView};
 use crate::service;
 
 const IDLE_RSS_BUDGET_MB: u64 = 200;
 
-#[derive(Parser)]
+#[derive(Parser, Debug)]
 #[command(
     name = "summony",
     version,
     about = "summony — instant launcher (client)"
 )]
 struct Cli {
+    #[command(flatten)]
+    show: ShowOptions,
     #[command(subcommand)]
     command: Option<CliCommand>,
 }
 
-#[derive(Subcommand)]
+#[derive(Args, Clone, Debug, Default)]
+struct ShowOptions {
+    /// Open with the clipboard query prefix (`:`)
+    #[arg(long, global = true, conflicts_with_all = ["files", "calculator", "command", "web", "bluetooth", "wifi", "media", "audio"])]
+    clipboard: bool,
+    /// Open with the files query prefix (`/`)
+    #[arg(long, global = true, conflicts_with_all = ["clipboard", "calculator", "command", "web", "bluetooth", "wifi", "media", "audio"])]
+    files: bool,
+    /// Open with the calculator query prefix (`=`)
+    #[arg(long, global = true, conflicts_with_all = ["clipboard", "files", "command", "web", "bluetooth", "wifi", "media", "audio"])]
+    calculator: bool,
+    /// Open with the command query prefix (`!`)
+    #[arg(long, global = true, conflicts_with_all = ["clipboard", "files", "calculator", "web", "bluetooth", "wifi", "media", "audio"])]
+    command: bool,
+    /// Open with the web query prefix (`@`)
+    #[arg(long, global = true, conflicts_with_all = ["clipboard", "files", "calculator", "command", "bluetooth", "wifi", "media", "audio"])]
+    web: bool,
+    /// Open the Bluetooth main view
+    #[arg(long, global = true, conflicts_with_all = ["clipboard", "files", "calculator", "command", "web", "wifi", "media", "audio"])]
+    bluetooth: bool,
+    /// Open the Wi-Fi main view
+    #[arg(long, global = true, conflicts_with_all = ["clipboard", "files", "calculator", "command", "web", "bluetooth", "media", "audio"])]
+    wifi: bool,
+    /// Open the Media main view
+    #[arg(long, global = true, conflicts_with_all = ["clipboard", "files", "calculator", "command", "web", "bluetooth", "wifi", "audio"])]
+    media: bool,
+    /// Open the Audio main view
+    #[arg(long, global = true, conflicts_with_all = ["clipboard", "files", "calculator", "command", "web", "bluetooth", "wifi", "media"])]
+    audio: bool,
+
+    /// Target application to show (overrides config)
+    #[arg(short, long)]
+    target: Option<String>,
+
+    /// Do not launch if the target is already running
+    #[arg(long)]
+    no_launch: bool,
+
+    /// Do not focus the window if it is already running
+    #[arg(long)]
+    no_focus: bool,
+}
+
+#[derive(Subcommand, Debug)]
 enum CliCommand {
     /// Show the launcher (default when no subcommand is given)
-    Show,
+    Show {
+        /// Target application to show (overrides config)
+        #[arg(short, long)]
+        target: Option<String>,
+
+        /// Do not launch if the target is already running
+        #[arg(long)]
+        no_launch: bool,
+
+        /// Do not focus the window if it is already running
+        #[arg(long)]
+        no_focus: bool,
+    },
     /// Check that the daemon is running
     Ping,
     /// Report daemon health, version, and autostart state
@@ -57,13 +114,13 @@ enum CliCommand {
     },
 }
 
-#[derive(Subcommand)]
+#[derive(Subcommand, Debug)]
 enum ConfigCommand {
     /// Print the path of the config file
     Path,
 }
 
-#[derive(Subcommand)]
+#[derive(Subcommand, Debug)]
 enum HotkeyCommand {
     /// Register the configured hotkey with the desktop environment
     Register,
@@ -75,8 +132,19 @@ enum HotkeyCommand {
 pub fn run() -> ExitCode {
     crate::logging::init();
     let cli = Cli::parse();
-    let command = cli.command.unwrap_or(CliCommand::Show);
-    match exec(command) {
+    let show_target = cli.show.target();
+    let command = cli.command.unwrap_or(CliCommand::Show {
+        target: None,
+        no_launch: false,
+        no_focus: false,
+    });
+    if show_target.is_some() && !matches!(command, CliCommand::Show { .. }) {
+        eprintln!(
+            "summony: show flags can only be used with `summony show` or without a subcommand"
+        );
+        return ExitCode::FAILURE;
+    }
+    match exec(command, show_target) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("summony: {e}");
@@ -91,10 +159,27 @@ pub fn run() -> ExitCode {
     }
 }
 
-fn exec(command: CliCommand) -> Result<(), AppError> {
+fn exec(command: CliCommand, show_target: Option<ShowTarget>) -> Result<(), AppError> {
     match command {
-        CliCommand::Show => {
-            send(Command::Show)?;
+        CliCommand::Show {
+            target,
+            no_launch,
+            no_focus,
+        } => {
+            let cmd = if let Some(show_target) = show_target {
+                Command::ShowMode {
+                    target: show_target,
+                }
+            } else if let Some(target) = target {
+                Command::ShowTarget {
+                    target,
+                    no_launch,
+                    no_focus,
+                }
+            } else {
+                Command::Show
+            };
+            send(cmd)?;
             println!("summony shown");
         }
         CliCommand::Ping => {
@@ -201,4 +286,97 @@ fn stats() -> Result<(), AppError> {
 
 fn pass(ok: bool) -> &'static str {
     if ok { "PASS" } else { "FAIL" }
+}
+
+impl ShowOptions {
+    fn target(&self) -> Option<ShowTarget> {
+        if self.clipboard {
+            Some(ShowTarget::Prefix { prefix: ':' })
+        } else if self.files {
+            Some(ShowTarget::Prefix { prefix: '/' })
+        } else if self.calculator {
+            Some(ShowTarget::Prefix { prefix: '=' })
+        } else if self.command {
+            Some(ShowTarget::Prefix { prefix: '!' })
+        } else if self.web {
+            Some(ShowTarget::Prefix { prefix: '@' })
+        } else if self.bluetooth {
+            Some(ShowTarget::View {
+                name: ShowView::Bluetooth,
+            })
+        } else if self.wifi {
+            Some(ShowTarget::View {
+                name: ShowView::Wifi,
+            })
+        } else if self.media {
+            Some(ShowTarget::View {
+                name: ShowView::Media,
+            })
+        } else if self.audio {
+            Some(ShowTarget::View {
+                name: ShowView::Audio,
+            })
+        } else {
+            None
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bare_and_explicit_show_preserve_default() {
+        let bare = Cli::try_parse_from(["summony"]).unwrap();
+        assert!(bare.command.is_none());
+        assert_eq!(bare.show.target(), None);
+
+        let explicit = Cli::try_parse_from(["summony", "show"]).unwrap();
+        assert!(matches!(explicit.command, Some(CliCommand::Show { .. })));
+        assert_eq!(explicit.show.target(), None);
+    }
+
+    #[test]
+    fn every_prefix_flag_maps_to_its_existing_prefix() {
+        for (flag, prefix) in [
+            ("--clipboard", ':'),
+            ("--files", '/'),
+            ("--calculator", '='),
+            ("--command", '!'),
+            ("--web", '@'),
+        ] {
+            let cli = Cli::try_parse_from(["summony", "show", flag]).unwrap();
+            assert_eq!(
+                cli.show.target(),
+                Some(ShowTarget::Prefix { prefix }),
+                "flag {flag}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_view_flag_maps_to_its_named_view() {
+        for (flag, name) in [
+            ("--bluetooth", ShowView::Bluetooth),
+            ("--wifi", ShowView::Wifi),
+            ("--media", ShowView::Media),
+            ("--audio", ShowView::Audio),
+        ] {
+            let cli = Cli::try_parse_from(["summony", flag]).unwrap();
+            assert_eq!(
+                cli.show.target(),
+                Some(ShowTarget::View { name }),
+                "flag {flag}"
+            );
+        }
+    }
+
+    #[test]
+    fn conflicting_show_flags_fail_parsing_before_ipc() {
+        let err = Cli::try_parse_from(["summony", "show", "--clipboard", "--wifi"]).unwrap_err();
+        assert!(
+            err.to_string().contains("cannot be used with") || err.to_string().contains("conflict")
+        );
+    }
 }
