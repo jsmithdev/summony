@@ -1,0 +1,26 @@
+pkgbase = summony
+	pkgdesc = Instant all-in-one launcher for Linux
+	pkgver = 0.2.1
+	pkgrel = 1
+	url = https://github.com/jsmithdev/summony
+	arch = x86_64
+	arch = aarch64
+	license = GPL-3.0-only
+	makedepends = git
+	makedepends = rust
+	depends = gtk4
+	depends = libadwaita
+	depends = gtk4-layer-shell
+	optdepends = bluez: Bluetooth widget
+	optdepends = networkmanager: Wi-Fi widget (NetworkManager backend)
+	optdepends = iwd: Wi-Fi widget (iwd backend)
+	optdepends = dunst: notifications widget (dunst backend)
+	optdepends = mako: notifications widget (mako backend)
+	optdepends = pipewire: audio router widget (wpctl)
+	optdepends = pipewire-pulse: audio router widget (pactl)
+	optdepends = wireplumber: audio router widget (PipeWire session manager)
+	optdepends = cliphist: clipboard history provider
+	source = summony::git+https://github.com/jsmithdev/summony.git#tag=v0.2.1
+	sha256sums = SKIP
+
+pkgname = summony

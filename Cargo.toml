@@ -5,6 +5,7 @@ members = ["modron", "summony"]
 [workspace.package]
 version = "0.2.1"
 edition = "2024"
+license = "GPL-3.0-only"
 
 [workspace.dependencies]
 modron = { path = "modron" }

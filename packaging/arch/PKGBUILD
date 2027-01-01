@@ -2,10 +2,22 @@ pkgname=summony
 pkgver=0.2.1
 pkgrel=1
 pkgdesc="Instant all-in-one launcher for Linux"
-arch=('x86_64')
+arch=('x86_64' 'aarch64')
 url="https://github.com/jsmithdev/summony"
+license=('GPL-3.0-only')
 depends=('gtk4' 'libadwaita' 'gtk4-layer-shell')
 makedepends=('git' 'rust')
+optdepends=(
+    'bluez: Bluetooth widget'
+    'networkmanager: Wi-Fi widget (NetworkManager backend)'
+    'iwd: Wi-Fi widget (iwd backend)'
+    'dunst: notifications widget (dunst backend)'
+    'mako: notifications widget (mako backend)'
+    'pipewire: audio router widget (wpctl)'
+    'pipewire-pulse: audio router widget (pactl)'
+    'wireplumber: audio router widget (PipeWire session manager)'
+    'cliphist: clipboard history provider'
+)
 source=("$pkgname::git+$url.git#tag=v$pkgver")
 sha256sums=('SKIP')
 
@@ -17,4 +29,5 @@ build() {
 package() {
     cd "$srcdir/$pkgname"
     install -Dm755 target/release/summony "$pkgdir/usr/bin/summony"
+    install -Dm644 summony.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/summony.svg"
 }

@@ -3,6 +3,7 @@ name = "modron"
 description = "summony's async data engine — concurrent providers, no GTK"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 dirs = { workspace = true }
