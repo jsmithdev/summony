@@ -86,6 +86,8 @@ impl UiController {
             if let Some(focus) = focus {
                 focus.grab_focus();
             }
+            // Focusing an entry selects its text; typing would replace the prefix.
+            layout.search_entry.set_position(-1);
         }
         self.run_pending_query(true);
         Response::ok()

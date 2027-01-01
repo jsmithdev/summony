@@ -13,6 +13,7 @@ impl View {
     pub(super) fn from_show_target(target: Option<crate::ipc::protocol::ShowTarget>) -> Self {
         match target {
             Some(crate::ipc::protocol::ShowTarget::View { name }) => match name {
+                crate::ipc::protocol::ShowView::Apps => Self::Apps,
                 crate::ipc::protocol::ShowView::Bluetooth => Self::Bluetooth,
                 crate::ipc::protocol::ShowView::Wifi => Self::Wifi,
                 crate::ipc::protocol::ShowView::Media => Self::Media,

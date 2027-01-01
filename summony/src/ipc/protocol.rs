@@ -11,16 +11,11 @@ use serde::{Deserialize, Serialize};
 pub const MAX_FRAME_BYTES: u32 = 1024 * 1024;
 
 /// Commands a client can send.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum Command {
     Ping,
     Show,
-    ShowTarget {
-        target: String,
-        no_launch: bool,
-        no_focus: bool,
-    },
     Hide,
     Close,
     Shutdown,
@@ -47,6 +42,7 @@ pub enum ShowTarget {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ShowView {
+    Apps,
     Bluetooth,
     Wifi,
     Media,
@@ -141,11 +137,6 @@ pub fn parse_command(payload: &[u8]) -> Result<Command, ProtocolError> {
         "shutdown" => Ok(Command::Shutdown),
         "status" => Ok(Command::Status),
         "stats" => Ok(Command::Stats),
-        "show_target" => Ok(Command::ShowTarget {
-            target: String::new(),
-            no_launch: false,
-            no_focus: false,
-        }),
         "show_mode" => serde_json::from_slice::<Command>(payload)
             .map_err(|e| ProtocolError::Malformed(e.to_string())),
         other => Err(ProtocolError::UnknownCommand(other.to_string())),
