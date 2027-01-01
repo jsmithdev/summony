@@ -6,7 +6,7 @@ Plan for the first public release (v0.2.1) and AUR packaging.
 
 - `packaging/arch/PKGBUILD` — builds from git tag `v$pkgver`; installs the `summony` binary and the `summony.svg` icon (no `.desktop` file — not meant for app lists). `arch=('x86_64' 'aarch64')`, `license=('GPL-3.0-only')`, `optdepends` for the optional widget backends.
 - `.SRCINFO` generated next to the PKGBUILD (`makepkg --printsrcinfo`).
-- License: `LICENSE` (verbatim GPL-3.0 text), `license` in the Cargo workspace + member manifests, `license=(...)` in the PKGBUILD.
+- License: `LICENSE` (verbatim GPL-3.0 text), `license = "GPL-3.0-or-later"` in the Cargo workspace + member manifests, `license=('GPL-3.0-or-later')` in the PKGBUILD.
 - `.github/workflows/release-arch.yml` builds `summony-*.pkg.tar.zst` in an Arch container on `v*` tag push and attaches it to the GitHub release.
 - AUR name `summony` is **available** (no package exists — verified 404 on aur.archlinux.org).
 - **No git tags pushed yet**; local `main` is 1 commit ahead of `origin/main`.
@@ -15,7 +15,7 @@ Plan for the first public release (v0.2.1) and AUR packaging.
 
 ### Before tagging
 
-- [x] Pick a license; add `LICENSE`, a `license` field in `Cargo.toml`, and `license=(...)` in the PKGBUILD. — applied as SPDX `GPL-3.0-only` (plain GPL-3.0 text); flip to `GPL-3.0-or-later` everywhere if "or later" was intended.
+- [x] Pick a license; add `LICENSE`, a `license` field in `Cargo.toml`, and `license=(...)` in the PKGBUILD. — applied as SPDX `GPL-3.0-or-later` (plain GPL-3.0 text in `LICENSE`).
 - [x] Add `optdepends` to the PKGBUILD for the optional widget backends: `bluez` · `networkmanager`/`iwd` · `dunst`/`mako` · `pipewire`/`pipewire-pulse`/`wireplumber` · `cliphist`.
 - [x] Add `aarch64` to `arch`.
 - [x] Ship `summony.svg` to `/usr/share/icons/hicolor/scalable/apps/` (no `.desktop` file).
@@ -30,7 +30,7 @@ Plan for the first public release (v0.2.1) and AUR packaging.
 - [ ] Register an AUR account and upload an SSH key.
 - [ ] `git clone ssh://aur@aur.archlinux.org/summony.git`, add `PKGBUILD` + `.SRCINFO`, push.
 - [ ] Test-install on a clean Arch system: `yay -S summony` / `paru -S summony`; verify `summony --gapplication-service` + `summony status` work.
-- [ ] Update README install section: replace "An AUR package is planned" with `paru -S summony` / `yay -S summony` instructions.
+- [x] Update README install section: replace "An AUR package is planned" with `paru -S summony` / `yay -S summony` instructions. — done locally; lands with the push.
 
 ### Ongoing (each release)
 
@@ -41,7 +41,7 @@ Plan for the first public release (v0.2.1) and AUR packaging.
 ## Questions
 
 1. **License?** Nothing in the repo declares one. Which license (MIT / Apache-2.0 / GPL-3.0 / …)? This blocks `license=(...)` in the PKGBUILD, which AUR expects.
-   A: GPL-3.0 — *applied as `GPL-3.0-only`; say the word if you meant "or later".*
+   A: GPL-3.0 — *applied as `GPL-3.0-or-later`.*
 2. **Architectures:** PKGBUILD is `x86_64` only. Add `aarch64`? (`gtk4-layer-shell` is in Arch extra for aarch64 too.)
    A: doesnt seem like it'd hurt so sure — *applied.*
 3. **Run tests during packaging?** Should the PKGBUILD get a `check()` running `cargo test`, or keep builds lean and rely on CI? Note: widget tests need a private D-Bus session (`just test-wifi`, `test-bluetooth`, …), so plain `cargo test` won't cover them.

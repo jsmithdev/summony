@@ -38,8 +38,13 @@ app index: 16 ms, 112 apps [PASS] (budget < 1000 ms)
 ## Install
 
 The mission: install Arch + Hyprland from a USB stick as usual, then
-install only summony and the packages its widgets use. (An AUR package
-is planned.)
+install only summony and the packages its widgets use.
+
+On Arch Linux, install from the AUR:
+
+```sh
+paru -S summony   # or: yay -S summony
+```
 
 ### Runtime dependencies
 
