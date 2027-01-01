@@ -135,3 +135,59 @@ install: deps
 	install -Dm755 target/release/summony "$HOME/.local/bin/summony"
 	summony --gapplication-service
 # aboot:end
+
+# --- release automation (outside the aboot-managed block) ---
+
+aur_remote := "ssh://aur@aur.archlinux.org/summony.git"
+
+# Publish packaging/arch PKGBUILD + .SRCINFO to the AUR repo.
+# The ssh key must be registered on your AUR account.
+# usage: just aur-push <ssh-private-key-path> [remote]
+aur-push key remote=aur_remote:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	cd "$(git rev-parse --show-toplevel)"
+	[ -f "{{key}}" ] || { echo "error: ssh key not found: {{key}}" >&2; exit 1; }
+	ver=$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)
+	tmp=$(mktemp -d)
+	trap 'rm -rf "$tmp"' EXIT
+	export GIT_SSH_COMMAND="ssh -i {{key}} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+	echo "==> cloning {{remote}}"
+	git clone "{{remote}}" "$tmp/aur" || {
+		echo "error: clone failed — create the package at https://aur.archlinux.org/ and add this ssh key to your AUR account" >&2
+		exit 1
+	}
+	cp packaging/arch/PKGBUILD packaging/arch/.SRCINFO "$tmp/aur/"
+	cd "$tmp/aur"
+	git add PKGBUILD .SRCINFO
+	if git diff --cached --quiet; then
+		echo "==> AUR repo already up to date"
+	else
+		git commit -m "summony v$ver"
+		echo "==> pushing to AUR"
+		git push
+	fi
+
+# Full release: bump version, refresh Cargo.lock + .SRCINFO, commit, tag, push, publish to AUR.
+# usage: just release <version> [<ssh-private-key-path>]
+# With no key the AUR step is skipped; publish later with `just aur-push <key>`.
+release version key="":
+	#!/usr/bin/env bash
+	set -euo pipefail
+	cd "$(git rev-parse --show-toplevel)"
+	git diff --quiet && git diff --cached --quiet || { echo "error: uncommitted changes; commit or stash first" >&2; exit 1; }
+	git rev-parse -q --verify "refs/tags/v{{version}}" >/dev/null && { echo "error: tag v{{version}} already exists" >&2; exit 1; }
+	sed -i "s/^version = \".*\"/version = \"{{version}}\"/" Cargo.toml
+	sed -i "s/^pkgver=.*/pkgver={{version}}/; s/^pkgrel=.*/pkgrel=1/" packaging/arch/PKGBUILD
+	cargo update --workspace --offline
+	(cd packaging/arch && makepkg --printsrcinfo > .SRCINFO)
+	git add Cargo.toml Cargo.lock packaging/arch/PKGBUILD packaging/arch/.SRCINFO
+	git commit -m "release v{{version}}"
+	git tag "v{{version}}"
+	git push origin HEAD
+	git push origin "refs/tags/v{{version}}"
+	if [ -n "{{key}}" ]; then
+		just aur-push "{{key}}" {{aur_remote}}
+	else
+		echo "==> skipping AUR publish (no key); later: just aur-push <key>"
+	fi

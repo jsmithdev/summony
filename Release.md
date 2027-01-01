@@ -11,6 +11,12 @@ Plan for the first public release (v0.2.1) and AUR packaging.
 - AUR name `summony` is **available** (no package exists — verified 404 on aur.archlinux.org).
 - **No git tags pushed yet**; local `main` is 1 commit ahead of `origin/main`.
 
+## Release automation
+
+- `just release <version> [<ssh-key-path>]` — full release in one go: bumps the version (Cargo.toml + PKGBUILD `pkgver`, `pkgrel=1`), refreshes `Cargo.lock` + `.SRCINFO`, commits, tags `v<version>`, pushes branch + tag, then publishes to the AUR (skipped if no key is given).
+- `just aur-push [<ssh-key-path>] [remote]` — publishes `packaging/arch/{PKGBUILD,.SRCINFO}` to the AUR repo (default `ssh://aur@aur.archlinux.org/summony.git`); no-op if the AUR repo already matches.
+- Prereqs for the AUR steps: the ssh key must be registered on your AUR account, and the package must exist on AUR (created at https://aur.archlinux.org/ once) — the recipe errors with a reminder otherwise.
+
 ## TODO
 
 ### Before tagging
@@ -28,15 +34,15 @@ Plan for the first public release (v0.2.1) and AUR packaging.
 ### AUR submission (held until the cleanup above is pushed — see Q6)
 
 - [ ] Register an AUR account and upload an SSH key.
-- [ ] `git clone ssh://aur@aur.archlinux.org/summony.git`, add `PKGBUILD` + `.SRCINFO`, push.
+- [ ] Publish `PKGBUILD` + `.SRCINFO` to the AUR repo — `just aur-push <ssh-key-path>` (clone/copy/commit/push) does it.
 - [ ] Test-install on a clean Arch system: `yay -S summony` / `paru -S summony`; verify `summony --gapplication-service` + `summony status` work.
 - [x] Update README install section: replace "An AUR package is planned" with `paru -S summony` / `yay -S summony` instructions. — done locally; lands with the push.
 
 ### Ongoing (each release)
 
-- [ ] Bump version (Cargo.toml + PKGBUILD `pkgver`), tag `vX.Y.Z`, push tag.
-- [ ] Sync the updated `PKGBUILD` + `.SRCINFO` to the AUR repo (manual for now — see Q4).
-- [ ] Consider a `just` recipe or script to automate the version bump and AUR sync.
+- [ ] Run `just release <version> <ssh-key-path>` — bump + lock + `.SRCINFO` + commit + tag + push + AUR publish in one go.
+- [ ] Packaging-only resync without a version bump: `just aur-push <ssh-key-path>`.
+- [x] Consider a `just` recipe or script to automate the version bump and AUR sync. — added `just release` + `just aur-push`; dry-run tested against a local bare origin and a fake key (everything up to real AUR auth).
 
 ## Questions
 
