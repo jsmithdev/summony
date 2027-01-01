@@ -1,6 +1,7 @@
 use gtk4::prelude::*;
 
 use crate::config::Config;
+use crate::ui::later;
 use crate::ui::widgets::{Sidebar, TopBar, WidgetHost, resolve_widgets};
 
 use super::bottom_bar;
@@ -65,6 +66,7 @@ pub fn build(
 
     keys::attach_window(&window);
     keys::attach_nav(&window);
+    bell.connect_clicked(move |_| later(|s| s.ui.open_notifications()));
     let side_cell = sidebar_keys::attach(
         &middle.search_entry,
         &middle.left_revealer,
@@ -105,5 +107,7 @@ pub fn build(
         wifi: middle.views.wifi,
         audio_col: middle.views.audio_col,
         audio: middle.views.audio,
+        notif_col: middle.views.notif_col,
+        notif: middle.views.notif,
     }
 }

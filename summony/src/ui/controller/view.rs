@@ -1,5 +1,5 @@
 /// The main area's view: the apps search (first), then Bluetooth, Wi-Fi,
-/// Media, and Audio, cycling with wraparound.
+/// Media, Audio, and Notifications, cycling with wraparound.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum View {
     Apps,
@@ -7,6 +7,7 @@ pub(super) enum View {
     Wifi,
     Media,
     Audio,
+    Notif,
 }
 
 impl View {
@@ -18,6 +19,7 @@ impl View {
                 crate::ipc::protocol::ShowView::Wifi => Self::Wifi,
                 crate::ipc::protocol::ShowView::Media => Self::Media,
                 crate::ipc::protocol::ShowView::Audio => Self::Audio,
+                crate::ipc::protocol::ShowView::Notif => Self::Notif,
             },
             _ => Self::Apps,
         }
@@ -30,8 +32,10 @@ impl View {
             (Self::Bluetooth, 1) => Self::Wifi,
             (Self::Wifi, 1) => Self::Media,
             (Self::Media, 1) => Self::Audio,
-            (Self::Audio, 1) => Self::Apps,
-            (Self::Apps, -1) => Self::Audio,
+            (Self::Audio, 1) => Self::Notif,
+            (Self::Notif, 1) => Self::Apps,
+            (Self::Apps, -1) => Self::Notif,
+            (Self::Notif, -1) => Self::Audio,
             (Self::Bluetooth, -1) => Self::Apps,
             (Self::Wifi, -1) => Self::Bluetooth,
             (Self::Media, -1) => Self::Wifi,
@@ -73,6 +77,12 @@ mod tests {
             View::Audio
         );
         assert_eq!(
+            View::from_show_target(Some(ShowTarget::View {
+                name: ShowView::Notif
+            })),
+            View::Notif
+        );
+        assert_eq!(
             View::from_show_target(Some(ShowTarget::Prefix { prefix: ':' })),
             View::Apps
         );
@@ -84,8 +94,10 @@ mod tests {
         assert_eq!(View::Bluetooth.step(1), View::Wifi);
         assert_eq!(View::Wifi.step(1), View::Media);
         assert_eq!(View::Media.step(1), View::Audio);
-        assert_eq!(View::Audio.step(1), View::Apps);
-        assert_eq!(View::Apps.step(-1), View::Audio);
+        assert_eq!(View::Audio.step(1), View::Notif);
+        assert_eq!(View::Notif.step(1), View::Apps);
+        assert_eq!(View::Apps.step(-1), View::Notif);
+        assert_eq!(View::Notif.step(-1), View::Audio);
         assert_eq!(View::Audio.step(-1), View::Media);
         assert_eq!(View::Media.step(-1), View::Wifi);
         assert_eq!(View::Wifi.step(-1), View::Bluetooth);

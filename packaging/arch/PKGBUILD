@@ -1,5 +1,5 @@
 pkgname=summony
-pkgver=0.2.0
+pkgver=0.2.1
 pkgrel=1
 pkgdesc="Instant all-in-one launcher for Linux"
 arch=('x86_64')

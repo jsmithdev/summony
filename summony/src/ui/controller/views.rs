@@ -26,6 +26,7 @@ impl UiController {
                 View::Wifi => "wifi",
                 View::Media => "media",
                 View::Audio => "audio",
+                View::Notif => "notif",
             },
             delta,
         );
@@ -51,10 +52,24 @@ impl UiController {
             "wifi" => first_focusable(&layout.wifi_col.clone().upcast()),
             "media" => first_focusable(&layout.media_col.clone().upcast()),
             "audio" => first_focusable(&layout.audio_col.clone().upcast()),
+            "notif" => first_focusable(&layout.notif_col.clone().upcast()),
             _ => None,
         };
         if let Some(f) = target {
             f.grab_focus();
         }
+    }
+
+    /// Open the notification-center view (bell click, D14).
+    pub(crate) fn open_notifications(&mut self) {
+        let Some(layout) = self.layout.as_ref() else {
+            return;
+        };
+        if !layout.window.is_visible() || self.view == View::Notif {
+            return;
+        }
+        self.view = View::Notif;
+        // NLL: the `layout` borrow ends before this &mut self call.
+        self.start_view_transition("notif", 1);
     }
 }

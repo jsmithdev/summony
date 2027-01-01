@@ -55,7 +55,10 @@ test-media:
 		SUMMONY_MOCK_DBUS=1 cargo test -p summony media
 	'
 
-# D11b: Notifications widget tests against a mock dunst on a private bus.
+# D11b/D14: Notifications widget tests against mock notification daemons on
+# a private bus, in two phases: dunst (FDN + cmd0), then mako (only
+# fr.emersion.Mako, no cmd0 — the dunst probe must fail so detection falls
+# through to mako).
 # NOTE: do not probe org.freedesktop.Notifications to wait for readiness —
 # this system's session bus config auto-launches the real dunst on first
 # call, which would win the name over the mock. The mock touches a marker
@@ -76,6 +79,26 @@ test-notifications:
 		done
 		[ -f "$READY" ] || { echo "mock dunst did not become ready" >&2; exit 1; }
 		SUMMONY_MOCK_DBUS=1 cargo test -p summony notifications
+		# D14 mako phase: restart the mock without the dunst cmd0 interface;
+		# the dunst probe must fail so detection falls through to mako.
+		# (no apostrophes in here — this text lives inside a single-quoted
+		# bash -c argument in the outer shell)
+		kill $MOCK_PID 2>/dev/null || true
+		rm -f "$READY"
+		READY=$(mktemp -u)
+		export SUMMONY_MOCK_READY_FILE=$READY
+		export SUMMONY_MOCK_MAKO=1
+		python3 summony/tests/mock_notifications.py &
+		MOCK_PID=$!
+		# Re-arm the trap: it expands $MOCK_PID/$READY at set time, so it
+		# must point at the mako mock for cleanup.
+		trap "kill $MOCK_PID 2>/dev/null; rm -f $READY" EXIT
+		for i in $(seq 1 50); do
+			[ -f "$READY" ] && break
+			sleep 0.1
+		done
+		[ -f "$READY" ] || { echo "mock mako did not become ready" >&2; exit 1; }
+		SUMMONY_MOCK_DBUS=1 cargo test -p summony mock_mako
 	'
 
 lint:

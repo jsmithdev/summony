@@ -29,7 +29,6 @@ pub(super) fn init_layer_shell(window: &IrisWindow) {
     window.init_layer_shell();
     window.set_layer(Layer::Overlay);
     window.set_keyboard_mode(KeyboardMode::OnDemand);
-    NativeExt::realize(window);
     if !window.is_layer_window() {
         warn!(
             "layer shell unavailable — window will not overlay (is a layer-shell compositor running?)"

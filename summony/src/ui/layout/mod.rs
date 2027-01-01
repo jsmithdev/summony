@@ -107,4 +107,9 @@ pub(super) struct Layout {
     /// The main view's audio-sources widget, independent from the
     /// sidebar instance.
     pub(super) audio: Arc<dyn Widget>,
+    /// Notifications view column (stack child "notif").
+    pub(super) notif_col: gtk4::Box,
+    /// The main view's notifications widget, independent from the
+    /// sidebar instance (read/unread state is view-local).
+    pub(super) notif: Arc<dyn Widget>,
 }

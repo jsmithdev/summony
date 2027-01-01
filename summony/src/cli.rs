@@ -33,35 +33,38 @@ struct Cli {
 #[derive(Args, Clone, Debug, Default)]
 struct ShowOptions {
     /// Show apps
-    #[arg(long, global = true, conflicts_with_all = ["clipboard", "files", "calculator", "command", "web", "bluetooth", "wifi", "media", "audio"])]
+    #[arg(long, global = true, conflicts_with_all = ["clipboard", "files", "calculator", "command", "web", "bluetooth", "wifi", "media", "audio", "notifications"])]
     apps: bool,
     /// Show clipboard
-    #[arg(long, global = true, conflicts_with_all = ["apps", "files", "calculator", "command", "web", "bluetooth", "wifi", "media", "audio"])]
+    #[arg(long, global = true, conflicts_with_all = ["apps", "files", "calculator", "command", "web", "bluetooth", "wifi", "media", "audio", "notifications"])]
     clipboard: bool,
     /// Show files
-    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "calculator", "command", "web", "bluetooth", "wifi", "media", "audio"])]
+    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "calculator", "command", "web", "bluetooth", "wifi", "media", "audio", "notifications"])]
     files: bool,
     /// Show calculator
-    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "files", "command", "web", "bluetooth", "wifi", "media", "audio"])]
+    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "files", "command", "web", "bluetooth", "wifi", "media", "audio", "notifications"])]
     calculator: bool,
     /// Show command runner
-    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "files", "calculator", "web", "bluetooth", "wifi", "media", "audio"])]
+    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "files", "calculator", "web", "bluetooth", "wifi", "media", "audio", "notifications"])]
     command: bool,
     /// Show web search
-    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "files", "calculator", "command", "bluetooth", "wifi", "media", "audio"])]
+    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "files", "calculator", "command", "bluetooth", "wifi", "media", "audio", "notifications"])]
     web: bool,
     /// Show Bluetooth
-    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "files", "calculator", "command", "web", "wifi", "media", "audio"])]
+    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "files", "calculator", "command", "web", "wifi", "media", "audio", "notifications"])]
     bluetooth: bool,
     /// Show Wi-Fi
-    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "files", "calculator", "command", "web", "bluetooth", "media", "audio"])]
+    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "files", "calculator", "command", "web", "bluetooth", "media", "audio", "notifications"])]
     wifi: bool,
     /// Show media
-    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "files", "calculator", "command", "web", "bluetooth", "wifi", "audio"])]
+    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "files", "calculator", "command", "web", "bluetooth", "wifi", "audio", "notifications"])]
     media: bool,
     /// Show audio
-    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "files", "calculator", "command", "web", "bluetooth", "wifi", "media"])]
+    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "files", "calculator", "command", "web", "bluetooth", "wifi", "media", "notifications"])]
     audio: bool,
+    /// Show notifications
+    #[arg(long, global = true, conflicts_with_all = ["apps", "clipboard", "files", "calculator", "command", "web", "bluetooth", "wifi", "media", "audio"])]
+    notifications: bool,
 }
 
 #[derive(Subcommand, Debug)]
@@ -233,6 +236,13 @@ fn stats() -> Result<(), AppError> {
         ),
         None => println!("idle RSS: unavailable (budget < {IDLE_RSS_BUDGET_MB} MB)"),
     }
+    match stats.vram_kib {
+        Some(kib) => println!(
+            "resident VRAM: {:.1} MiB (includes shared allocations)",
+            kib as f64 / 1024.0
+        ),
+        None => println!("resident VRAM: unavailable (older daemon or DRM accounting unavailable)"),
+    }
     match (stats.app_index_ms, stats.app_count) {
         (Some(ms), Some(count)) => println!(
             "app index: {ms} ms, {count} apps [{}] (budget < 1000 ms)",
@@ -271,6 +281,7 @@ impl Cli {
             o.wifi,
             o.media,
             o.audio,
+            o.notifications,
         ];
         if flags.into_iter().filter(|set| *set).count() > 1 {
             return Err(Self::command().error(
@@ -313,6 +324,10 @@ impl ShowOptions {
         } else if self.audio {
             Some(ShowTarget::View {
                 name: ShowView::Audio,
+            })
+        } else if self.notifications {
+            Some(ShowTarget::View {
+                name: ShowView::Notif,
             })
         } else {
             None
@@ -361,6 +376,7 @@ mod tests {
             ("--wifi", ShowView::Wifi),
             ("--media", ShowView::Media),
             ("--audio", ShowView::Audio),
+            ("--notifications", ShowView::Notif),
         ] {
             let cli = Cli::try_parse_from(["summony", flag]).unwrap();
             assert_eq!(
@@ -378,6 +394,7 @@ mod tests {
             err.to_string().contains("cannot be used with") || err.to_string().contains("conflict")
         );
         assert!(Cli::try_parse_from(["summony", "--apps", "--wifi"]).is_err());
+        assert!(Cli::try_parse_from(["summony", "--notifications", "--wifi"]).is_err());
         assert!(Cli::parse_checked(["summony", "--clipboard", "show", "--wifi"]).is_err());
     }
 }

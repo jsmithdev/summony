@@ -58,6 +58,7 @@ impl UiController {
                 View::Wifi => "wifi",
                 View::Media => "media",
                 View::Audio => "audio",
+                View::Notif => "notif",
             };
             layout.view_stack.set_visible_child_name(view_name);
             layout
@@ -82,6 +83,7 @@ impl UiController {
                 View::Wifi => first_focusable(&layout.wifi_col.clone().upcast()),
                 View::Media => first_focusable(&layout.media_col.clone().upcast()),
                 View::Audio => first_focusable(&layout.audio_col.clone().upcast()),
+                View::Notif => first_focusable(&layout.notif_col.clone().upcast()),
             };
             if let Some(focus) = focus {
                 focus.grab_focus();

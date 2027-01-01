@@ -2,15 +2,19 @@
 //! owns `org.freedesktop.Notifications` and reads its displayed count
 //! and history.
 
-use super::dbus::{DUNST_CMD0, FDN_NAME, FDN_PATH, FdnProxy, MAKO_NAME, MakoCmdProxy, dunst_cmd};
-use super::state::{Backend, Entry, dict_i64, dict_str};
+use std::collections::HashMap;
 
-/// Max history entries shown in the panel.
-const MAX_ROWS: usize = 20;
+use zbus::wire::OwnedVariant;
+
+use super::dbus::{DUNST_CMD0, FDN_NAME, FDN_PATH, FdnProxy, MakoCmdProxy, dunst_cmd};
+use super::state::{
+    Backend, Entry, dict_i32, dict_i64, dict_str, dict_u8, dict_u32, urgency_from_byte,
+    urgency_from_dunst_str,
+};
 
 /// Read the current notification-daemon state (D11a): detect the owner
 /// of `org.freedesktop.Notifications`, identify it (dunst via the
-/// `cmd0.Ping` probe, mako via its well-known name), and read its state.
+/// `cmd0.Ping` probe, mako via its private interface), and read its state.
 pub(super) async fn read_state(conn: &zbus::Connection) -> Result<Backend, String> {
     let dbus = zbus::fdo::DBusProxy::new(conn)
         .await
@@ -25,7 +29,12 @@ pub(super) async fn read_state(conn: &zbus::Connection) -> Result<Backend, Strin
     {
         return dunst_state(conn).await;
     }
-    if names.iter().any(|n| n.as_str() == MAKO_NAME) {
+    if let Ok(mako) = MakoCmdProxy::builder(conn)
+        .cache_properties(zbus::proxy::CacheProperties::No)
+        .build()
+        .await
+        && mako.list_notifications().await.is_ok()
+    {
         return mako_state(conn).await;
     }
     // Some other daemon owns the name (e.g. GNOME/KDE) — unsupported in v1.
@@ -60,40 +69,58 @@ async fn dunst_state(conn: &zbus::Connection) -> Result<Backend, String> {
         .iter()
         .map(|d| Entry {
             summary: dict_str(d, "summary"),
+            body: dict_str(d, "body"),
             app: dict_str(d, "appname"),
+            icon: dict_str(d, "icon_path"),
+            id: dict_i32(d, "id").map(i64::from),
             time_us: dict_i64(d, "timestamp"),
+            urgency: urgency_from_dunst_str(&dict_str(d, "urgency")),
         })
         .collect();
-    // dunst does not guarantee history order — sort newest first.
+    // dunst does not guarantee history order — sort newest first. No
+    // display cap here (D15): the history store ingests everything the
+    // daemon reports; the panel caps its rows instead.
     entries.sort_by_key(|e| std::cmp::Reverse(e.time_us));
-    entries.truncate(MAX_ROWS);
     Ok(Backend::Dunst { displayed, entries })
 }
 
-/// Read mako's displayed count + history (D11a): `ListHistory` is
-/// already newest first, and its entries have no timestamps.
+/// Read mako's displayed notifications + history (D11a, D16):
+/// `ListHistory` is already newest first, and its entries have no
+/// timestamps. Unlike dunst, mako lists its displayed notifications in
+/// full, so they are parsed into entries (D16: per-app muting needs the
+/// app name to filter the bell badge).
 async fn mako_state(conn: &zbus::Connection) -> Result<Backend, String> {
     let mako = MakoCmdProxy::builder(conn)
         .cache_properties(zbus::proxy::CacheProperties::No)
         .build()
         .await
         .map_err(|e| e.to_string())?;
-    let displayed = mako
+    let displayed: Vec<Entry> = mako
         .list_notifications()
         .await
         .map_err(|e| e.to_string())?
-        .len() as u32;
-    let history = mako.list_history().await.map_err(|e| e.to_string())?;
-    let entries: Vec<Entry> = history
         .iter()
-        .take(MAX_ROWS)
-        .map(|d| Entry {
-            summary: dict_str(d, "summary"),
-            app: dict_str(d, "app-name"),
-            time_us: None,
-        })
+        .map(mako_entry)
         .collect();
+    let history = mako.list_history().await.map_err(|e| e.to_string())?;
+    let entries: Vec<Entry> = history.iter().map(mako_entry).collect();
     Ok(Backend::Mako { displayed, entries })
+}
+
+/// Decode one mako dict (D14, D16): `ListNotifications` and
+/// `ListHistory` entries share mako's hyphenated keys.
+fn mako_entry(d: &HashMap<String, OwnedVariant>) -> Entry {
+    Entry {
+        summary: dict_str(d, "summary"),
+        body: dict_str(d, "body"),
+        app: dict_str(d, "app-name"),
+        icon: dict_str(d, "app-icon"),
+        id: dict_u32(d, "id").map(i64::from),
+        time_us: None,
+        urgency: dict_u8(d, "urgency")
+            .map(urgency_from_byte)
+            .unwrap_or_default(),
+    }
 }
 
 /// The name of the daemon owning `org.freedesktop.Notifications` (for

@@ -12,6 +12,11 @@ use super::search_mode;
 
 const DEBOUNCE: Duration = Duration::from_millis(75);
 
+/// The `/notif` prefix opens the notification-center view instead of
+/// querying the engine (D17). Hardcoded: it is a view route, not a C9
+/// query prefix, so it is not part of the engine's prefix map.
+const NOTIF_PREFIX: &str = "/notif";
+
 impl UiController {
     pub(crate) fn on_entry_changed(&mut self) {
         let Some(layout) = self.layout.as_ref() else {
@@ -36,6 +41,14 @@ impl UiController {
             Some(layout) if layout.window.is_visible() => layout.search_entry.text().to_string(),
             _ => return,
         };
+        // D17: `/notif` is a view route — open the notification-center
+        // view and skip the engine. `last_query` stays untouched, so the
+        // next real query runs normally. `open_notifications` is a no-op
+        // when the window is hidden or the view is already showing.
+        if text == NOTIF_PREFIX {
+            self.open_notifications();
+            return;
+        }
         if !force && self.search.last_query.as_deref() == Some(text.as_str()) {
             return;
         }

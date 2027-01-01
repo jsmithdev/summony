@@ -47,6 +47,7 @@ pub enum ShowView {
     Wifi,
     Media,
     Audio,
+    Notif,
 }
 
 /// Daemon response to a command.
@@ -69,6 +70,8 @@ pub struct PerformanceReport {
     pub warm_show_ms: Option<u64>,
     #[serde(default)]
     pub idle_rss_kb: Option<u64>,
+    #[serde(default)]
+    pub vram_kib: Option<u64>,
     #[serde(default)]
     pub app_index_ms: Option<u64>,
     #[serde(default)]
@@ -191,6 +194,15 @@ pub fn read_frame_blocking<R: std::io::Read>(reader: &mut R) -> std::io::Result<
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    #[test]
+    fn older_performance_report_has_no_vram() {
+        let report: PerformanceReport = serde_json::from_str(
+            r#"{"warm_show_ms":1,"idle_rss_kb":1024,"app_index_ms":2,"app_count":3}"#,
+        )
+        .unwrap();
+        assert_eq!(report.vram_kib, None);
+    }
 
     #[test]
     fn encode_decode_round_trip() {

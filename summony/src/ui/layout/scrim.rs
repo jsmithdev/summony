@@ -27,7 +27,6 @@ pub(super) fn build() -> IrisWindow {
     scrim.set_anchor(Edge::Left, true);
     scrim.set_anchor(Edge::Right, true);
     scrim.set_keyboard_mode(KeyboardMode::None);
-    NativeExt::realize(&scrim);
     // Clicking the scrim (i.e. outside the card) dismisses the launcher.
     let scrim_click = gtk4::GestureClick::new();
     scrim_click.connect_released(move |_gesture, _n_press, _x, _y| {

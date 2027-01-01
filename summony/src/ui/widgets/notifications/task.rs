@@ -8,9 +8,10 @@ use tracing::info;
 use crate::ui::widgets::post_refresh;
 
 use super::actions::handle_action;
+use super::history;
 use super::read::read_state;
 use super::state::Backend;
-use super::{NotifInner, POLL};
+use super::{NotifInner, POLL, Snapshot};
 
 /// The background loop: poll on an interval, handle intents as they
 /// arrive, and post a refresh after each (D11b).
@@ -49,6 +50,12 @@ async fn poll(inner: &NotifInner) {
     };
     match read_state(&conn).await {
         Ok(backend) => {
+            // D15: feed the process-wide history store before snapshotting,
+            // so the same poll both persists and renders. Idempotent:
+            // repeated ingest of known entries changes nothing.
+            if backend.supported() {
+                history::shared().ingest(backend.entries());
+            }
             let Ok(mut snap) = inner.snapshot.write() else {
                 return;
             };
@@ -58,8 +65,21 @@ async fn poll(inner: &NotifInner) {
                 }
                 snap.backend = backend;
             }
+            sync_history(&mut snap);
         }
         Err(reason) => set_unavailable(inner, reason),
+    }
+}
+
+/// Refresh `snap.history` from the store when its generation changed
+/// (D15). Deliberately not touched by [`set_unavailable`]: a daemon
+/// being down does not mean the persisted history is gone.
+pub(super) fn sync_history(snap: &mut Snapshot) {
+    let store = history::shared();
+    let generation = store.generation();
+    if snap.history_gen != generation {
+        snap.history = store.merged();
+        snap.history_gen = generation;
     }
 }
 

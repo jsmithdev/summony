@@ -127,6 +127,7 @@ async fn dispatch(cmd: Command, received: Instant) -> Response {
             response.performance = Some(protocol::PerformanceReport {
                 warm_show_ms: snapshot.warm_show.map(|d| d.as_millis() as u64),
                 idle_rss_kb: snapshot.idle_rss_kb,
+                vram_kib: snapshot.vram_kib,
                 app_index_ms: snapshot.app_index.map(|(d, _)| d.as_millis() as u64),
                 app_count: snapshot.app_index.map(|(_, count)| count),
             });

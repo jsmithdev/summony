@@ -1,6 +1,8 @@
-# summony
+# Summony 
 
-A Wayland-native launcher and system dashboard for **Arch + Hyprland** — fuzzy search, Bluetooth, Wi-Fi, notifications, media, and audio routing in one warm daemon.
+## Launcher & system dashboard
+
+A fast, keyboard-first launcher for everything you launch, find, and change.
 
 <p align="center">
   <img src="summony.gif" alt="Summony launcher demo" width="720">
@@ -8,19 +10,20 @@ A Wayland-native launcher and system dashboard for **Arch + Hyprland** — fuzzy
 
 ## Why
 
-Summony combines the two things you reopen fifty times a day — your apps
-and your system state — into a single GTK4 window that's already open.
+Summony combines task bar info, spotlight search and system needs into a single launcher. 
+
 The launcher search fans out to apps, files, clipboard, calculator, web
 search, and shell commands; the system views put Bluetooth, Wi-Fi,
-notifications, media players, and audio devices one `Ctrl+→` away.
+notifications, media players, and audio devices one `Ctrl+→` away -- or leverage the cli to jump to a particular view or search for hotkey usage.
 
 A Rust daemon keeps the window realized but hidden, so a warm show costs
-single-digit milliseconds — no Electron, no visible startup:
+single-digit milliseconds, no visible startup:
 
 ```
 ❯ summony stats
 warm show: 1 ms [PASS] (budget < 50 ms)
 idle RSS: 171 MB [PASS] (budget < 200 MB)
+resident VRAM: 159.7 MiB (includes shared allocations)
 app index: 16 ms, 112 apps [PASS] (budget < 1000 ms)
 ```
 
@@ -119,9 +122,9 @@ summony install-service          # 4. autostart the daemon at login
 - **Empty query** shows the app list (most-used first, then alphabetical).
 - **Typing** fans the query out to every enabled provider; results appear incrementally.
 - **Keyboard**: `↑`/`↓` navigate · `Enter` select · `Esc` hide ·
-  `Ctrl+←`/`Ctrl+→` cycle the views (search → Bluetooth → Wi-Fi → Media → Audio, wrapping) ·
+  `Ctrl+←`/`Ctrl+→` cycle the views (search → Bluetooth → Wi-Fi → Media → Audio → notifications, wrapping) ·
   an arrow toward the dock opens the sidebar (an arrow back closes it).
-- **Notifications**: the top-bar bell opens the notification list and history.
+- **Notifications**: the top-bar bell or the `/notif` prefix opens the notification list and history.
 - **Prefixes**: `=2+2*10` → calculator · `/report.pdf` → files ·
   `:snippet` → clipboard · `!ls -la` → run in your shell ·
   `@rust async` → web search.
@@ -134,11 +137,12 @@ summony install-service          # 4. autostart the daemon at login
 | `summony show --apps` / `summony --apps` | Open the Apps view |
 | `summony show --clipboard` / `summony --clipboard` | Open Apps with the clipboard prefix (`:`) |
 | `summony show --bluetooth` / `summony --bluetooth` | Open the Bluetooth view |
+| `summony show --notifications` / `summony --notifications` | Open the notifications view |
 | `summony show --files` / `summony show --wifi` / `summony show --media` / `summony show --audio` | Open the matching files/Wi-Fi/Media/Audio mode |
 | `summony show --calculator` / `summony show --command` / `summony show --web` | Open Apps with `=`, `!`, or `@` respectively |
 | `summony ping` | Health check; prints the daemon version |
 | `summony status` | Daemon health, version, autostart state |
-| `summony stats` | Performance budget: warm show, idle RSS, app index time |
+| `summony stats` | Performance: warm show, idle RSS, resident VRAM, app index time |
 | `summony install-service` | Install autostart (per DE, see above) |
 | `summony hide` | Hide the window (stays warm) |
 | `summony close` | Destroy the window (the daemon keeps running; next `show` rebuilds it) |
@@ -150,6 +154,10 @@ summony install-service          # 4. autostart the daemon at login
 The client is a thin one-shot process: it connects to the daemon's Unix
 socket, sends one command, and exits. A bare connection to the socket
 (e.g. `nc -U $XDG_RUNTIME_DIR/summony/summony.sock`) defaults to `show`.
+
+Resident VRAM listed in `summony stats` is the daemon's current DRM-reported usage, including shared
+allocations; it does not include compositor-owned resources. It is unavailable
+when the driver does not expose supported per-client accounting.
 
 ## Configuration
 

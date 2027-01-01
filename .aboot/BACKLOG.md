@@ -1,66 +1,69 @@
 # BACKLOG
 
-<!-- Groomed epics, stories, and items from REQUIREMENTS.md — sized, with dependencies and acceptance criteria. Promote what should actually be done into `.aboot/BOARD.md`. -->
+<!-- Groomed stories with acceptance criteria. Epics: A workspace/daemon, B integration, C elephant engine, D summony UI, E infra. -->
 
-Sizes: **S** ≈ one work session · **M** ≈ 2–4 sessions · **L** ≈ 5+ sessions.
-IDs are stable; promote individual stories (not epics) to `.aboot/BOARD.md`.
+## Epic D — UI: notification center
 
-## Epic: Direct launcher entry modes
+Extends D11 (bell + notification list, done in M3) per `REQUIREMENTS.md`
+§ "Notifications view (center)". Direction agreed: a **dedicated view like
+the other dock widgets** — a query prefix is only an entry point that routes
+into it, never a second list implementation. Feasibility constraints from the
+D11a spike apply: FDN `actions` are not in dunst/mako history APIs, and FDN
+has no daemon-side action invocation — so v1 actions are limited to what
+summony can do itself.
 
-Users need to open the warm launcher in a specific mode instead of first showing it and navigating or typing manually. `summony show` remains the default and all-new flags must be transportable from the lightweight CLI through IPC to the daemon-owned GTK UI.
+- [ ] **D13. Spike: notification center placement** — decide and log: extend
+  the existing dock sidebar panel vs. a separate full overlay window. Check
+  how the media main view reuses its sidebar backend (precedent: media main
+  view, 2026-12-13) before choosing. *Done when: decision recorded in
+  DECISIONS.md with rationale in DECISIONS_ARCHIVE.md.*
+- [ ] **D14. Notification center view** — rich rows per the requirements
+  sketch: app icon + app name, summary, 1–2 line body (expandable), timestamp
+  (HH:MM, relative "5m ago" on hover), urgency accent, day grouping (Today /
+  Yesterday / date), search/filter by text and app name, read/unread state
+  tracked locally (seen-in-view vs. bell badge). Keyboard navigable
+  (arrows + Enter + Escape). *Done when: view renders dunst and mako history
+  with grouping/filter/keyboard nav; verified against the mock-dunst e2e
+  (`just test-notifications`) plus a mako mock if feasible.*
+- [ ] **D15. Daemon-side history store** — persist notifications daemon-side
+  with a configurable retention cap (last N or last X days) so history
+  survives daemon restarts; merge stored entries with live dunst `cmd0` /
+  mako `ListHistory` data. Per-item dismiss best-effort: mako via
+  `DismissNotifications(id)`; dunst has no per-entry op → local hide only
+  (document the asymmetry). *Done when: history survives a daemon restart;
+  cap is config-driven; per-item dismiss works on mako, hides locally on
+  dunst.*
+- [ ] **D16. Self-service row actions** — actions limited to what summony can
+  do itself: detect URLs in summary/body → "Open link" via `xdg-open`
+  (single-URL rows: whole row clickable); copy notification text; per-row
+  menu (kebab/right-click) with dismiss, copy, open link, mute app. Muted
+  apps never badge. *Done when: a `notify-send` with a URL in the body offers
+  a working Open-link action; mute suppresses the badge; menu items work for
+  both daemons.*
+- [ ] **D17. Entry point: prefix/hotkey** — `/notif` (or configurable) query
+  prefix via the C9 prefix map, and/or a hotkey, opens the notification view
+  (optionally pre-filtered). Routing only — no separate list UI. *Done when:
+  typing the prefix from the launcher opens the view.*
+- [ ] **D18. Type-aware rendering** — later: media/player notifications →
+  play/pause controls (reuse MPRIS media plumbing); progress/status →
+  progress bar; critical urgency → emphasized styling. *Deferred until D14–D16
+  land; needs a spike on what dunst/mako history actually carries (e.g.
+  `desktop-entry`, hints) to classify types.*
 
-### S-1: Parse show flags and preserve existing default behavior
+## LATER
 
-**Size:** S
+- [ ] **D19. Per-app action rules** — later: user config mapping "app X →
+  command" (e.g. open in browser, copy link) so actions stay generic instead
+  of hardcoding apps. *Deferred; config surface + rule matching designed
+  separately.*
 
-**Dependencies:** None.
+### Not doing now (feasibility)
 
-**Scope:**
-- Add show-subcommand options that also work when no subcommand is given, so `summony show --clipboard`, `summony show --bluetooth`, and `summony --clipboard` (where ergonomic) reach the same implementation.
-- Introduce a single show-target model that can represent either a query prefix or a named UI view.
-- Reject multiple mode flags as mutually exclusive, with clap-generated help and an actionable error.
-- Keep bare `summony`, `summony show`, and bare IPC socket connections equivalent to the current unfiltered Apps view.
-
-**Acceptance criteria:**
-- `--help` documents the show flags and the default behavior.
-- The initial flag set covers the existing query prefixes and main views: `--clipboard` (`:`), `--files` (`/`), `--calculator` (`=`), `--command` (`!`), `--web` (`@`), and `--bluetooth`, `--wifi`, `--media`, `--audio`.
-- Combining two mode flags fails before IPC is contacted.
-- Existing non-show CLI commands and `Command::Show` IPC compatibility remain unchanged.
-
-### M-1: Carry show targets through IPC and open the selected mode
-
-**Size:** M
-
-**Dependencies:** S-1.
-
-**Scope:**
-- Extend the Show IPC command payload or protocol with an optional show target while retaining backward-compatible deserialization of an empty show payload/old `{"cmd":"show"}` command.
-- Dispatch show targets on the GTK main thread and route them to the UI controller.
-- For prefix targets, show the Apps view, set the search entry to the target prefix (for example `:`), run the existing provider query pipeline, and focus the entry.
-- For view targets, show the named main view and apply the existing view focus behavior.
-- Re-opening an already visible launcher resets stale close/search state and opens the requested target reliably.
-
-**Acceptance criteria:**
-- A prefix target produces the same search results as typing the corresponding prefix once.
-- `--clipboard` opens the Apps view with `:` in the search entry and clipboard items are routed by the existing `clipboard` provider.
-- `--bluetooth` opens the Bluetooth view even if another view was last visible.
-- `--wifi`, `--media`, and `--audio` open their corresponding views.
-- Invalid or unknown targets are rejected by IPC rather than silently opening the default view.
-- Protocol unit tests cover old Show compatibility, target serialization, and invalid target handling.
-
-### S-2: Add focused CLI and UI regression coverage for show targets
-
-**Size:** S
-
-**Dependencies:** S-1, M-1.
-
-**Scope:**
-- Add CLI parsing tests for default show, explicit show, individual prefix/view flags, and conflicting flags.
-- Add IPC dispatch tests for show-with-target and fallback Show behavior.
-- Add UI/controller tests for prefix entry initialization and direct view selection.
-- Update CLI/user documentation with examples and note that flags correspond to existing prefix and view names.
-
-**Acceptance criteria:**
-- `just test` passes with tests for every shipped show flag.
-- A README or CLI help example demonstrates `summony show --clipboard` and `summony show --bluetooth`.
-- A direct mode invocation leaves no stale query or previous-view state that changes the requested result.
+- **Reply (inline)** — not part of FDN; requires per-app integrations
+  (app-specific D-Bus/IPC handlers). v1 substitute: "open the app" via
+  `gio::AppInfo` when a `desktop-entry` hint is present. Revisit only with a
+  concrete app-integration design.
+- **FDN default-action invocation** — activation lives in the originating
+  client; neither dunst nor mako exposes a way for summony to trigger another
+  app's action, and `actions`/`default_action` hints are not stored in their
+  history APIs.

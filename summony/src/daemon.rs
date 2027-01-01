@@ -133,6 +133,9 @@ fn start(app: &gtk4::Application) {
         providers = summary.enabled_providers.len(),
         "config summary"
     );
+    // D15: the notification history retention cap is config-driven; apply
+    // it to the process-wide store (initializes it from disk).
+    crate::ui::set_notif_history_cap(summary.notification_history_cap);
 
     // Background runtime for IPC, config watching, signals, and the query
     // flow (D5): `Engine::query` must run inside a tokio context.
@@ -215,6 +218,8 @@ fn start(app: &gtk4::Application) {
             let cache = clipboard_cache.clone();
             move |config: &Config| {
                 let config = config.clone();
+                // D15: the history store cap follows config changes.
+                crate::ui::set_notif_history_cap(config.notification_history_cap);
                 let style_path = config.style_path.clone();
                 let handle = handle.clone();
                 let cache = cache.clone();

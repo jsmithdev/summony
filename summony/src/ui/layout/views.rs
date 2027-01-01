@@ -4,7 +4,8 @@ use gtk4::accessible::Property;
 use gtk4::prelude::*;
 
 use crate::ui::widgets::{
-    TopBar, Widget, WidgetHost, audio_widget, bluetooth_widget, media_widget, wifi_widget,
+    TopBar, Widget, WidgetHost, audio_widget, bluetooth_widget, media_widget, notif_widget,
+    wifi_widget,
 };
 
 /// View-transition duration (ms) for the main-area GtkStack slide.
@@ -21,11 +22,14 @@ pub(super) struct Views {
     pub(super) wifi: Arc<dyn Widget>,
     pub(super) audio_col: gtk4::Box,
     pub(super) audio: Arc<dyn Widget>,
+    pub(super) notif_col: gtk4::Box,
+    pub(super) notif: Arc<dyn Widget>,
 }
 
 /// Build the view stack: the search view (the first child, built by the
-/// caller) plus the Bluetooth, Media, Wi-Fi, and Audio views. Each of
-/// the latter is a GtkStack child that slides over the search view. The
+/// caller) plus the Bluetooth, Media, Wi-Fi, Audio, and Notifications
+/// views. Each of the latter is a GtkStack child that slides over the
+/// search view. The
 /// stack keeps both children at full size and animates a transform, so
 /// the slide never re-lays-out or clips the content. (The stack
 /// requests the largest child's size; the window is fixed size, so that
@@ -57,9 +61,17 @@ pub(super) fn build(
     let audio_col = build_col(
         &audio_content,
         "Audio",
-        "ctrl+← media · ctrl+→ back to search",
+        "ctrl+← media · ctrl+→ notifications",
     );
     audio.start(runtime.clone());
+    let notif = notif_widget();
+    let notif_content = notif.build(main_host, top_bar);
+    let notif_col = build_col(
+        &notif_content,
+        "Notifications",
+        "ctrl+← audio · ctrl+→ back to search",
+    );
+    notif.start(runtime.clone());
     let stack = gtk4::Stack::builder().build();
     stack.set_transition_type(gtk4::StackTransitionType::SlideLeft);
     stack.set_transition_duration(VIEW_TRANSITION_MS);
@@ -68,6 +80,7 @@ pub(super) fn build(
     stack.add_named(&media_col, Some("media"));
     stack.add_named(&wifi_col, Some("wifi"));
     stack.add_named(&audio_col, Some("audio"));
+    stack.add_named(&notif_col, Some("notif"));
     stack.set_hexpand(true);
     stack.set_vexpand(true);
     Views {
@@ -80,6 +93,8 @@ pub(super) fn build(
         wifi,
         audio_col,
         audio,
+        notif_col,
+        notif,
     }
 }
 

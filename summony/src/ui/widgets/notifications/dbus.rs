@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use zbus::wire::{ObjectPath, OwnedVariant, Variant};
+use zbus::wire::{OwnedVariant, Variant};
 
 /// Well-known name of any notification daemon (D11a).
 pub(super) const FDN_NAME: &str = "org.freedesktop.Notifications";
@@ -17,8 +17,6 @@ pub(super) const FDN_NAME: &str = "org.freedesktop.Notifications";
 pub(super) const FDN_PATH: &str = "/org/freedesktop/Notifications";
 /// dunst's private command interface (D11a).
 pub(super) const DUNST_CMD0: &str = "org.dunstproject.cmd0";
-/// mako's well-known name (D11a).
-pub(super) const MAKO_NAME: &str = "fr.emersion.Mako";
 
 /// dunst's private command interface (D11a): `Ping` is the new-API probe.
 #[zbus::proxy(
@@ -33,10 +31,12 @@ pub(super) trait DunstCmd {
     fn notification_clear_history(&self) -> zbus::Result<()>;
 }
 
-/// mako's D-Bus interface (D11a).
+/// mako's D-Bus interface (D11a). Mako exports this interface on
+/// the owner of `org.freedesktop.Notifications`; unlike dunst it does
+/// not acquire a separate well-known bus name.
 #[zbus::proxy(
     interface = "fr.emersion.Mako",
-    default_service = "fr.emersion.Mako",
+    default_service = "org.freedesktop.Notifications",
     default_path = "/fr/emersion/Mako"
 )]
 pub(super) trait MakoCmd {
@@ -56,7 +56,7 @@ pub(super) trait Fdn {
         &self,
         summary: String,
         replaces_id: u32,
-        app_name: ObjectPath<'_>,
+        app_name: String,
         app_icon: String,
         body: String,
         actions: Vec<String>,

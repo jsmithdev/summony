@@ -69,6 +69,7 @@ impl UiController {
             layout.media.stop();
             layout.wifi.stop();
             layout.audio.stop();
+            layout.notif.stop();
             layout.window.destroy();
             // The scrim is a separate window — destroy it too, or a close
             // while it is up would leave the darkening on the desktop.

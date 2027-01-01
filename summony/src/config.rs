@@ -35,6 +35,10 @@ pub const DEFAULT_WEB_ENGINES: &[&str] = &["DuckDuckGo", "Google"];
 /// `demo` stub stays opt-in.
 pub const DEFAULT_WIDGETS: &[&str] = &["notifications", "media", "wifi", "bluetooth", "audio"];
 
+/// Default retention cap for the daemon-side notification history store
+/// (D15): keep the most recent 500 notifications.
+pub const DEFAULT_NOTIFICATION_HISTORY_CAP: usize = 500;
+
 /// Patterns skipped by the file index by default.
 pub const DEFAULT_IGNORE: &[&str] = &[
     ".git",
@@ -69,6 +73,9 @@ pub struct Config {
     pub web_search_engines: Vec<String>,
     /// Show the clock in 12 h (AM/PM) format; `false` → 24 h.
     pub clock_12h: bool,
+    /// Retention cap for the daemon-side notification history store
+    /// (D15): keep at most this many entries.
+    pub notification_history_cap: usize,
 }
 
 impl Default for Config {
@@ -84,6 +91,7 @@ impl Default for Config {
             file_index_ignore: DEFAULT_IGNORE.iter().map(|s| s.to_string()).collect(),
             web_search_engines: DEFAULT_WEB_ENGINES.iter().map(|s| s.to_string()).collect(),
             clock_12h: true,
+            notification_history_cap: DEFAULT_NOTIFICATION_HISTORY_CAP,
         }
     }
 }
@@ -305,6 +313,14 @@ mod tests {
             vec!["DuckDuckGo".to_string(), "Google".to_string()]
         );
         assert!(c.clock_12h, "the 12 h clock is the default");
+        assert_eq!(c.notification_history_cap, DEFAULT_NOTIFICATION_HISTORY_CAP);
+    }
+
+    #[test]
+    fn history_cap_is_configurable() {
+        let (_dir, path) = temp_config("notification_history_cap = 42\n");
+        let cfg = Config::load(&path).unwrap();
+        assert_eq!(cfg.notification_history_cap, 42);
     }
 
     #[test]

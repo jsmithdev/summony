@@ -202,26 +202,31 @@
     font-weight: 600;
 }
 .summony-window .bell {
-    min-width: 32px;
-    min-height: 32px;
-    padding: 4px;
-    border-radius: 16px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 8px;
+    border-radius: 18px;
+    -gtk-icon-size: 20px;
     background-color: transparent;
+    color: var(--summony-text-secondary);
 }
 .summony-window .bell:hover {
     background-color: color-mix(in srgb, var(--summony-text) 8%, transparent);
-}
-.summony-window .bell image {
-    -gtk-icon-size: 18px;
+    color: var(--summony-text);
 }
 
-/* Unread-notification badge on the top-bar bell. */
+
+/* Compact unread badge: a small, fixed-size circle in the bottom-right
+   corner, with only enough width expansion for larger counts. */
 .summony-window .bell-badge {
+    min-width: 14px;
+    min-height: 14px;
+    padding: 0;
     background-color: var(--summony-accent);
     color: var(--summony-on-accent);
+    border: 1px solid var(--summony-bg);
     border-radius: 999px;
-    padding: 1px 6px;
-    font-size: 0.75em;
+    font-size: 0.65em;
     font-weight: bold;
 }
 
@@ -289,14 +294,16 @@
 
 .summony-window .bluetooth-content,
 .summony-window .wifi-content,
-.summony-window .audio-content {
+.summony-window .audio-content,
+.summony-window .notif-main {
     padding: 4px;
 }
 
 .summony-window .bluetooth-title,
 .summony-window .wifi-title,
 .summony-window .audio-title,
-.summony-window .media-main-title {
+.summony-window .media-main-title,
+.summony-window .notif-main-title {
     font-size: 1.05em;
     font-weight: bold;
 }
@@ -317,6 +324,43 @@
     min-height: 28px;
     padding: 2px 12px;
     border-radius: 20px;
+}
+
+/* Notification-center view (D14): rich rows with urgency accents,
+   selection tint, day headers, and an empty state. */
+.summony-window .notif-main .notif-row {
+    border-radius: 16px;
+    padding: 4px;
+    border-left: 3px solid transparent;
+    transition: background-color 180ms ease-out;
+}
+
+.summony-window .notif-main .notif-row:hover {
+    background-color: color-mix(in srgb, var(--summony-text) 8%, transparent);
+}
+
+.summony-window .notif-main .notif-row.notif-selected {
+    background-color: color-mix(in srgb, var(--summony-accent) 22%, transparent);
+}
+
+.summony-window .notif-main .notif-critical {
+    border-left-color: var(--summony-cp-red);
+}
+
+.summony-window .notif-main .notif-low {
+    border-left-color: color-mix(in srgb, var(--summony-text) 45%, transparent);
+}
+
+.summony-window .notif-main .notif-unread {
+    font-weight: bold;
+}
+
+.summony-window .notif-main .notif-day {
+    font-size: 0.85em;
+}
+
+.summony-window .notif-main .notif-empty {
+    padding: 12px;
 }
 
 .summony-window .bluetooth-power,

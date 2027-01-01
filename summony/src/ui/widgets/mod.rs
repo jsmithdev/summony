@@ -132,6 +132,19 @@ pub fn audio_widget() -> Arc<dyn Widget> {
     Arc::new(audio::AudioWidget::main_view())
 }
 
+/// Create a fresh notifications widget for the main view, independent of
+/// the sidebar's widget set (two instances may poll the daemon concurrently;
+/// the poll is read-only until the user acts).
+pub fn notif_widget() -> Arc<dyn Widget> {
+    Arc::new(notifications::NotifWidget::main_view())
+}
+
+/// Apply the configured notification-history retention cap (D15) to the
+/// process-wide history store shared by every notif widget instance.
+pub fn set_notif_history_cap(cap: usize) {
+    notifications::set_history_cap(cap);
+}
+
 /// Resolve the configured widget ids against the registry: unknown ids
 /// are dropped (logged), duplicates collapsed, config order preserved.
 pub fn resolve_widgets(enabled: &[String]) -> Vec<&'static str> {
