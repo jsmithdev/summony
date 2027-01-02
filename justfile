@@ -182,7 +182,7 @@ release version key="":
 	cargo update --workspace --offline
 	(cd packaging/arch && makepkg --printsrcinfo > .SRCINFO)
 	git add Cargo.toml Cargo.lock packaging/arch/PKGBUILD packaging/arch/.SRCINFO
-	git commit -m "release v{{version}}"
+	git diff --cached --quiet || git commit -m "release v{{version}}"
 	git tag "v{{version}}"
 	git push origin HEAD
 	git push origin "refs/tags/v{{version}}"
